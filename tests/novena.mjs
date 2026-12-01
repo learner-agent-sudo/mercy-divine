@@ -115,36 +115,69 @@ ok('their text equals data/prayers.json',
    === JSON.stringify([prayers.prayers['our-father'].text, prayers.prayers['hail-mary'].text]));
 ok('the day screen fits the narrow screen', await noHScroll());
 
-// ───────────── 念完第一天 ─────────────
+// ───────────── 念完第一天：回到封面，看得到今天念過了 ─────────────
 await page.click('#nov-mark');
-await page.waitForSelector('#nov-undo');
+await page.waitForSelector('.nov-status.is-done');
 const r1 = await store();
 ok('marking day 1 stores a run that starts today', JSON.stringify(r1.runs.souls) === JSON.stringify({ start: TODAY, days: { 1: TODAY } }));
 ok('a toast says 第一天念完了，點亮了第一支蠟燭 (souls is a candle novena)', (await text('#toast')) === '第一天念完了，點亮了第一支蠟燭');
-ok('the day now says when it was finished', (await text('.nov-done')) === `已於 ${shortOf(TODAY)}念完`);
-ok('and offers the next undone day', (await text('#nov-see')) === '看第二天');
-
-// 回到目錄：進度、點點、今天的提示、明天要念的那一天
-await page.click('#novena-back');
-await page.waitForSelector('.nov-progress');
+ok('marking takes you back to the novena screen (the cover)', (await onView('.nov-day')) && (await count('.nov-day-title')) === 0);
+ok('the cover says 今天念過了, with a tick', (await text('.nov-today-text')) === '今天念過了' && (await text('.nov-today-mark')) === '✓');
+ok('the candle just lit lights up once (just-lit), the first', (await count('.nov-candle.just-lit')) === 1
+   && (await page.getAttribute('.nov-candle.just-lit', 'data-n')) === '1');
 ok('the progress line counts and gives the start', (await text('.nov-progress')) === `已念 1 / 9 天 · ${shortOf(TODAY)}開始`);
 ok('exactly one candle is lit, the first', (await count('.nov-candle.lit')) === 1 && (await page.getAttribute('.nov-candle.lit', 'data-n')) === '1');
 ok('the candle row says 已點亮 1 / 9 支蠟燭', (await page.getAttribute('.nov-candles', 'aria-label')) === '已點亮 1 / 9 支蠟燭');
 ok('and still no dots on souls', (await count('.nov-dots')) === 0);
 ok('the hint says today and tomorrow', (await text('.nov-hint')) === '今天已念第一天，明天念第二天');
-ok('the start button now says 念第二天', (await text('#nov-go')) === '念第二天');
-ok('day 1 in the list shows its date', (await text('.nov-day[data-n="1"] .nov-day-date')) === shortOf(TODAY));
+ok('with today done there is no big start button', (await count('#nov-go')) === 0);
+ok('day 1 in the list says ✓ 今天, day 2 says 明天', (await text('.nov-day[data-n="1"] .nov-day-date')) === '✓ 今天'
+   && (await text('.nov-day[data-n="2"] .nov-day-date')) === '明天');
 ok('restart is offered while a run is going', await onView('#nov-restart'));
 
-// 首頁：有進行中的念誦，繼續按鈕念第二天
+// 再打開第一天：寫著哪天念完，可以看下一天；最下面一按就回到封面
+await page.click('.nov-day[data-n="1"]');
+await page.waitForSelector('#nov-undo');
+ok('the day now says when it was finished', (await text('.nov-done')) === `已於 ${shortOf(TODAY)}念完`);
+ok('and offers the next undone day', (await text('#nov-see')) === '看第二天');
+ok('the foot of a day has 回到 and the novena name', (await text('#nov-cover')) === `‹ 回到${nov.name}`);
+await page.click('#nov-cover');
+await page.waitForSelector('.nov-status');
+ok('回到… goes back to the cover', (await onView('.nov-day')) && (await count('.nov-day-title')) === 0);
+// 名稱（麵包屑）也回到封面；上方的 ‹ 也是
+await page.click('.nov-day[data-n="1"]');
+await page.waitForSelector('#nov-undo');
+await page.click('.nov-crumb');
+await page.waitForSelector('.nov-status');
+ok('the crumb goes back to the cover', (await count('.nov-day-title')) === 0);
+await page.click('.nov-day[data-n="1"]');
+await page.waitForSelector('#nov-undo');
+ok('the bar names the novena on a day', (await text('#view-novena .bar-title')) === nov.name);
+await page.click('#novena-back');
+await page.waitForSelector('.nov-status');
+ok('the ‹ in the bar goes back to the cover', (await count('.nov-day-title')) === 0);
+
+// 列表：今天念過了
+await page.goBack();
+await page.waitForSelector('.nov-card');
+ok('the list card says 已念 1 / 9 天 · ✓ 今天已念', (await text(`${SOULS_CARD} .nov-card-status`)) === '已念 1 / 9 天 · ✓ 今天已念');
+ok('the bar says 九日敬禮 on the list', (await text('#view-novena .bar-title')) === '九日敬禮');
+
+// 首頁：今天念過了，按鈕打勾，按了只是打開封面
 await backTo('#view-home.active');
 ok('home shows the progress', (await homeLine()) === `${nov.name}：已念 1 / 9 天`);
-ok('and the continue button says 念第二天', (await text('#novena-continue')) === '念第二天' && (await onView('#novena-continue')));
-
-// 繼續念第二天；前後一天的按鈕；取消紀錄要先問
+ok('home says what was read today and what comes tomorrow', (await text('#novena-home-today')) === '今天念了第一天，明天念第二天');
+ok('and the button is ticked', (await text('#novena-continue')) === '✓ 今天已念' && (await onView('#novena-continue'))
+   && (await page.getAttribute('#novena-continue', 'class')).includes('is-done'));
 await page.click('#novena-continue');
+await page.waitForSelector('.nov-status.is-done');
+ok('the ticked button opens the cover, not a day', (await count('.nov-day-title')) === 0);
+
+// 第二天（明天的）：提醒今天已念過一天；前後一天的按鈕；取消紀錄要先問
+await page.click('.nov-day[data-n="2"]');
 await page.waitForSelector('.nov-day-title');
-ok('continue opens day 2', (await text('.nov-day-title')) === '第二天');
+ok('day 2 opens', (await text('.nov-day-title')) === '第二天');
+ok('day 2, opened on the day day 1 was read, says it is tomorrow\'s', (await text('.nov-day-note')) === '今天已念第一天，這一天是明天的。');
 ok('day 2 has a previous button and a next button', (await onView('#nov-prev')) && (await onView('#nov-next')));
 await page.click('#nov-prev');
 await page.waitForSelector('.nov-day-title:has-text("第一天")');
@@ -166,7 +199,8 @@ await page.waitForSelector('#nov-mark');
 ok('undo removes the day and the run with it', (await store()).runs.souls === undefined);
 ok('the day is open to mark again', (await text('#nov-mark')) === '念完第一天');
 await page.click('#nov-mark');
-await page.waitForSelector('#nov-undo');
+await page.waitForSelector('.nov-status.is-done');
+ok('after turning pages, marking still goes back to the cover', (await count('.nov-day-title')) === 0);
 
 // 回到首頁，重新開始會清除念誦
 await backTo('#view-home.active');
@@ -211,13 +245,21 @@ await page.waitForSelector('.nov-day-title:has-text("第九天")');
 ok('day 9 shows the intention and has no next button', (await text('.nov-for')) === '為：亡父 若瑟' && !(await onView('#nov-next')));
 ok('day 9 has a previous button', await onView('#nov-prev'));
 await page.click('#nov-mark');
-await page.waitForSelector('.nov-finished');
+await page.waitForSelector('.nov-status.is-done');
 const done = await store();
 ok('finishing day 9 records one done entry and clears the run', done.done.length === 1 && done.runs.souls === undefined);
 ok('the entry has the start, today as the end, and the intention',
    JSON.stringify(done.done[0]) === JSON.stringify({ id: 'souls', start: daysAgo(8), end: TODAY, for: '亡父 若瑟' }));
 ok('a toast says the novena is finished', (await text('#toast')) === `${nov.name}念完了`);
-ok('day 9 stays on screen and says all nine days are done', (await text('.nov-finished')) === `九天都念完了（${shortOf(daysAgo(8))}開始）`
+ok('finishing goes back to the cover, which says 九天都念完了', (await text('.nov-today-text')) === '九天都念完了'
+   && (await count('.nov-day-title')) === 0);
+ok('all nine candles are lit, the ninth just now', (await count('.nov-candle.lit')) === 9
+   && (await page.getAttribute('.nov-candle.just-lit', 'data-n')) === '9');
+ok('the line under them gives the start and today', (await text('.nov-progress')) === `${shortOf(daysAgo(8))}開始，今天念完第九天`);
+ok('the record is already on the cover', (await count('.nov-records li')) === 1);
+await page.click('.nov-day[data-n="9"]');
+await page.waitForSelector('.nov-finished');
+ok('day 9 says all nine days are done', (await text('.nov-finished')) === `九天都念完了（${shortOf(daysAgo(8))}開始）`
    && !(await onView('#nov-mark')) && !(await onView('#nov-undo')));
 await page.click('#nov-prev');
 await page.waitForSelector('.nov-day-title:has-text("第八天")');
@@ -230,10 +272,11 @@ ok('the record line shows the date, the start and the intention',
 ok('the record shows the intention on its own line', (await text('.nov-record-for')) === '· 為：亡父 若瑟');
 await backTo('#view-home.active');
 ok('home now says when it was last finished', (await homeLine()) === `上次念完：${nov.name}，${shortOf(TODAY)}`);
+ok('and that the ninth day was read today', (await text('#novena-home-today')) === '✓ 今天念完了第九天');
 ok('and the continue button is hidden', !(await onView('#novena-continue')));
 await page.click('#novena-open');
 await page.waitForSelector('.nov-card');
-ok('the list says 念完 1 次', (await text(`${SOULS_CARD} .nov-card-status`)) === '念完 1 次');
+ok('the list says ✓ 今天念完了九天', (await text(`${SOULS_CARD} .nov-card-status`)) === '✓ 今天念完了九天');
 
 // ───────────── 壞掉的儲存：不會當掉，卡片照樣出現 ─────────────
 for (const bad of [
@@ -326,24 +369,50 @@ ok('immaculate day 7 shows the file text (which contains 即堅定), after the o
    at > 0 && JSON.stringify(shownText.slice(at, at + d7.length)) === JSON.stringify(d7) && d7.join('').includes('即堅定'));
 
 // ───────────── 首頁：兩個念誦同時進行 ─────────────
-await seed({ runs: { souls: { start: TODAY, days: { 1: TODAY } }, spirit: { start: TODAY, days: { 1: TODAY, 2: TODAY } } }, done: [], intent: {} });
+await seed({ runs: { souls: { start: daysAgo(1), days: { 1: daysAgo(1) } }, spirit: { start: daysAgo(2), days: { 1: daysAgo(2), 2: daysAgo(1) } } }, done: [], intent: {} });
 await home();
 ok('home with two runs lists each one on its own line', JSON.stringify(await page.locator('.nov-home-run').allTextContents())
    === JSON.stringify([`${nov.name}：已念 1 / 9 天`, `${spirit.name}：已念 2 / 9 天`]));
 ok('home with two runs shows 繼續念', (await text('#novena-continue')) === '繼續念' && (await onView('#novena-continue')));
+ok('and says how many are not read today', (await text('#novena-home-today')) === '今天還有 2 個還沒念');
 await page.click('#novena-continue');
 await page.waitForSelector('.nov-card');
 ok('繼續念 with two runs goes to the list', (await count('.nov-card')) === 4 && (await onView('#view-novena.active')));
+ok('the list cards say today is not read yet', (await text(`${SOULS_CARD} .nov-card-status`)) === '已念 1 / 9 天 · 今天還沒念');
+// 兩個今天都念過了
+await seed({ runs: { souls: { start: TODAY, days: { 1: TODAY } }, spirit: { start: daysAgo(1), days: { 1: daysAgo(1), 2: TODAY } } }, done: [], intent: {} });
+await home();
+ok('with both read today the button says ✓ 今天都念了', (await text('#novena-continue')) === '✓ 今天都念了'
+   && (await text('#novena-home-today')) === '✓ 今天都念過了');
 
-// 只剩一個念誦：回到原來的樣子，按鈕念第二天
-await seed({ runs: { spirit: { start: TODAY, days: { 1: TODAY } } }, done: [], intent: {} });
+// 只剩一個念誦，今天還沒念：回到原來的樣子，按鈕念第二天
+await seed({ runs: { spirit: { start: daysAgo(1), days: { 1: daysAgo(1) } } }, done: [], intent: {} });
 await home();
 ok('home with one run is the single-line form again', (await homeLine()) === `${spirit.name}：已念 1 / 9 天`
    && (await count('.nov-home-run')) === 0);
-ok('and the button says 念第二天', (await text('#novena-continue')) === '念第二天');
+ok('and the button says 念第二天, with 今天還沒念 above it', (await text('#novena-continue')) === '念第二天'
+   && (await text('#novena-home-today')) === '今天還沒念');
 await page.click('#novena-continue');
 await page.waitForSelector('.nov-day-title');
 ok('with one run the button goes to that day', (await text('.nov-day-title')) === '第二天' && (await text('.nov-crumb')) === spirit.name);
+await page.goBack();
+await page.waitForSelector('.nov-status');
+ok('back from that day is the cover, which says 今天還沒念', (await text('.nov-today-text')) === '今天還沒念'
+   && (await text('.nov-hint')) === '今天念第二天' && (await text('#nov-go')) === '念第二天');
+ok('and the day due today is marked 今天念', (await text('.nov-day[data-n="2"] .nov-day-date')) === '今天念');
+await page.goBack();
+await page.waitForSelector('#view-home.active');
+ok('back once more is home (the cover was put under the day)', await onView('#view-home.active'));
+// 念完就回到封面，回首頁時打勾
+await page.click('#novena-continue');
+await page.waitForSelector('#nov-mark');
+await page.click('#nov-mark');
+await page.waitForSelector('.nov-status.is-done');
+ok('dots novena: marking goes to the cover, the new dot just lit', (await count('.nov-dot.on')) === 2
+   && (await count('.nov-dot.just-lit')) === 1);
+await page.goBack();
+await page.waitForSelector('#view-home.active');
+ok('and home is one back from there, with the button ticked', (await text('#novena-continue')) === '✓ 今天已念');
 
 // ───────────── 返回鍵、重新載入 ─────────────
 await reset();
@@ -386,15 +455,12 @@ await settle();
 ok('a day screen keeps the screen on', (await wake()).held === 1);
 await page.click('#nov-next');
 await page.waitForSelector('.nov-day-title:has-text("第二天")');
+await settle();
+ok('turning the page keeps one lock, not several', (await wake()).held === 1 && (await wake()).requested === 1);
 await page.click('#nov-mark');
-await page.waitForSelector('#nov-undo');
+await page.waitForSelector('.nov-status.is-done');
 await settle();
-const w2 = await wake();
-ok('turning the page and marking a day keep one lock, not several', w2.held === 1 && w2.requested === 1);
-await page.goBack();
-await page.waitForSelector('.nov-day');
-await settle();
-ok('back on the novena screen the screen may sleep again', (await wake()).held === 0);
+ok('marking goes back to the novena screen, where the screen may sleep again', (await wake()).held === 0);
 await page.click('.nov-day[data-n="3"]');
 await page.waitForSelector('.nov-day-title:has-text("第三天")');
 await settle();
@@ -410,7 +476,7 @@ await page.evaluate(() => {
 });
 await home();
 await toNovena();
-await page.click('#nov-go');
+await page.click('.nov-day[data-n="3"]');
 await page.waitForSelector('.nov-day-title');
 await settle();
 ok('with the setting off, a day screen does not ask', (await wake()).requested === 0);
@@ -473,8 +539,9 @@ ok('auxilium day 1: the four prayers are 天主經、聖母經、聖三光榮經
 ok('auxilium day 1: the three paragraphs are the open text block', JSON.stringify(await page.locator('.nov-text p').allTextContents()) === JSON.stringify(auText));
 ok('auxilium day 1: the mark button says 念完第一天', (await text('#nov-mark')) === '念完第一天');
 await page.click('#nov-mark');
-await page.waitForSelector('#nov-undo');
-ok('auxilium day 1: marking it works', (await text('.nov-done')) === `已於 ${shortOf(TODAY)}念完`);
+await page.waitForSelector('.nov-status.is-done');
+ok('auxilium day 1: marking it works, back on the cover', (await text('.nov-today-text')) === '今天念過了'
+   && (await count('.nov-dot.on')) === 1);
 ok('auxilium day 1 fits the narrow screen', await noHScroll());
 
 // ───────────── 點點的九日敬禮不變：精神（spirit）還是九個點 ─────────────

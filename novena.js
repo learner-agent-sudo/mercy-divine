@@ -170,6 +170,16 @@ const doneCount = (run) => Object.keys(run.days).length;
 const lastMarked = (run) => Object.values(run.days).reduce((a, b) => (b > a ? b : a));
 // 距今幾天（今天是 0，昨天是 1）
 const gapDays = (last) => Math.round((utcOf(todayKey()) - utcOf(last)) / DAY_MS);
+// 今天念的是第幾天（同一天補念了好幾天，取最後那天）；今天沒念是 0
+function todayN(run) {
+  if (!run) return 0;
+  const t = todayKey();
+  let k = 0;
+  for (let n = 1; n <= 9; n++) if (run.days[String(n)] === t) k = n;
+  return k;
+}
+// 今天剛把九天念完的那一筆紀錄（念誦已清除，只剩完成紀錄）
+const finishedToday = (s, id) => s.done.filter((e) => e.id === id && e.end === todayKey()).pop() || null;
 
 /* ── 蠟燭（煉靈九日敬禮：進度是九支蠟燭，念完一天點亮一支） ───── */
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -222,8 +232,8 @@ function candleSvg(n, lit) {
   return svg;
 }
 
-// 九支蠟燭的一排：run 為 null 就是九支都沒點亮。aria-label 說明點亮了幾支
-function candleRow(run) {
+// 九支蠟燭的一排：run 為 null 就是九支都沒點亮。aria-label 說明點亮了幾支；justN 是剛點亮的那一支（點燃的動畫）
+function candleRow(run, justN = 0) {
   const k = run ? doneCount(run) : 0;
   const row = el('div', 'nov-candles');
   row.setAttribute('role', 'img');
@@ -233,6 +243,11 @@ function candleRow(run) {
     const c = el('span', lit ? 'nov-candle lit' : 'nov-candle');
     c.dataset.n = String(n);
     c.append(candleSvg(n, lit));
+    if (lit && n === justN) {
+      // 剛點亮的那一支：先點燃，再開始搖晃（第二段動畫等第一段結束）
+      c.classList.add('just-lit');
+      c.querySelector('.nov-candle-flame').style.animationDelay = '0s, 1.1s';
+    }
     row.append(c);
   }
   return row;
@@ -257,11 +272,12 @@ function markDay(id, n) {
     s.runs[id] = run;
   }
   if (!writeStore(s)) return;
-  // 念完了也留在這一天的畫面（改成「九天都念完了」），不另換畫面，返回鍵才不會多出一層
+  // 念完就回到封面：看得到今天打了勾、蠟燭剛點亮
   const candles = nov.track === 'candles';
   toast(finished ? `${nov.name}念完了`
     : candles ? `第${CN[n - 1]}天念完了，點亮了第${CN[n - 1]}支蠟燭` : `第${CN[n - 1]}天念完了`);
-  paint(true);
+  justMarked = { id, n };
+  toCover(id);
 }
 
 // 取消某一天的紀錄；這天沒有了，念誦裡就沒有任何一天，整個念誦清除
@@ -364,6 +380,18 @@ function activeRuns() {
 // 「某某九日敬禮：已念 k / 9 天」；名字長時只在冒號後換行，「已念 k / 9 天」不拆開
 const runLine = (act) => [`${act.nov.name}：`, el('span', 'nov-home-n', `已念 ${doneCount(act.run)} / 9 天`)];
 
+// 首頁卡片上「今天念了沒有」那一行，和按鈕：今天念過了，按鈕就打勾，按了只是打開封面
+function homeToday(text, done) {
+  const t = document.getElementById('novena-home-today');
+  const cont = document.getElementById('novena-continue');
+  if (t) {
+    t.hidden = !text;
+    t.textContent = text || '';
+    t.classList.toggle('is-done', !!done);
+  }
+  cont.classList.toggle('is-done', !!done);
+}
+
 function renderNovenaHome() {
   const line = document.getElementById('novena-home-line');
   const cont = document.getElementById('novena-continue');
@@ -377,7 +405,16 @@ function renderNovenaHome() {
     line.textContent = '';
     line.append(...runLine(act));
     cont.hidden = false;
-    cont.textContent = `念第${CN[nextDay(act.run) - 1]}天`;
+    const tn = todayN(act.run);
+    const next = nextDay(act.run);
+    // 按鈕說今天要做的事（念第幾天，或打勾表示念過了），上面那一行補充另一半
+    if (tn) {
+      cont.textContent = '✓ 今天已念';
+      homeToday(`今天念了第${CN[tn - 1]}天，明天念第${CN[next - 1]}天`, true);
+    } else {
+      cont.textContent = `念第${CN[next - 1]}天`;
+      homeToday('今天還沒念', false);
+    }
     return;
   }
   // 兩個以上：每一個各一行，按鈕改成去目錄選
@@ -389,15 +426,19 @@ function renderNovenaHome() {
       line.append(row);
     }
     cont.hidden = false;
-    cont.textContent = '繼續念';
+    const left = acts.filter((a) => !todayN(a.run)).length;
+    cont.textContent = left ? '繼續念' : '✓ 今天都念了';
+    homeToday(left ? `今天還有 ${left} 個還沒念` : '✓ 今天都念過了', !left);
     return;
   }
   cont.hidden = true;
+  homeToday('', false);
   const s = readStore();
   const last = s.done[s.done.length - 1];
   if (last) {
     const nov = findNovena(last.id);
     line.textContent = `上次念完：${nov ? nov.name : last.id}，${shortDate(last.end)}`;
+    if (last.end === todayKey()) homeToday('✓ 今天念完了第九天', true);
   } else {
     line.textContent = '連續九天的祈禱';
   }
@@ -414,13 +455,29 @@ function nav(st, replace) {
   novenaShow(st);
 }
 
+/* 某一天的畫面一律疊在封面（這個九日敬禮的頁面）上面：back: 'cover' 表示上一層就是封面，
+   返回鍵、念完、「‹ 名稱」都回到那裡。從首頁直接念某一天時，先補一層封面再疊上去。 */
+function openDay(id, n) {
+  if (current !== 'novena' || !shown || shown.screen !== 'novena' || shown.id !== id) {
+    history.pushState({ view: 'novena', novena: { screen: 'novena', id } }, '');
+  }
+  nav({ screen: 'day', id, n, back: 'cover' }, false);
+}
+// 同一層換一天（前一天、後一天）：取代這一層，記得上一層是不是封面
+const swapDay = (id, n) => nav({ screen: 'day', id, n, back: shown && shown.back }, true);
+// 回到封面：上一層就是封面就退回去；不是（例如重新載入後）就把這一層換成封面
+function toCover(id) {
+  if (shown && shown.screen === 'day' && shown.id === id && shown.back === 'cover') history.back();
+  else nav({ screen: 'novena', id }, true);
+}
+
 // 參數不認得（沒有這個代號、天數不在 1 到 9）就回到列表
 function resolve(st) {
   const id = st && typeof st === 'object' ? st.id : null;
   const nov = validId(id) ? findNovena(id) : null;
   if (st && st.screen === 'novena' && nov) return { screen: 'novena', id: nov.id };
   if (st && st.screen === 'day' && nov && Number.isInteger(st.n) && st.n >= 1 && st.n <= 9) {
-    return { screen: 'day', id: nov.id, n: st.n };
+    return st.back === 'cover' ? { screen: 'day', id: nov.id, n: st.n, back: 'cover' } : { screen: 'day', id: nov.id, n: st.n };
   }
   return { screen: 'list' };
 }
@@ -449,6 +506,10 @@ function paint(keepY) {
   const y = keepY ? window.scrollY : 0;
   const host = bodyEl();
   host.textContent = '';
+  // 上方的列：列表是「九日敬禮」，封面與某一天是那個九日敬禮的名稱（捲到下面也看得到在哪裡）
+  const title = document.querySelector('#view-novena .bar-title');
+  const cur = shown.screen === 'list' ? null : findNovena(shown.id);
+  if (title) title.textContent = cur ? cur.name : '九日敬禮';
   if (shown.screen === 'list') paintList(host);
   else if (shown.screen === 'novena') paintNovena(host, findNovena(shown.id));
   else paintDay(host, findNovena(shown.id), shown.n);
@@ -520,7 +581,8 @@ function paintList(host) {
   for (const nov of data.novenas) {
     const run = s.runs[nov.id];
     const c = s.done.filter((e) => e.id === nov.id).length;
-    const status = run ? `已念 ${doneCount(run)} / 9 天` : c ? `念完 ${c} 次` : '還沒念過';
+    const status = run ? `已念 ${doneCount(run)} / 9 天 · ${todayN(run) ? '✓ 今天已念' : '今天還沒念'}`
+      : finishedToday(s, nov.id) ? '✓ 今天念完了九天' : c ? `念完 ${c} 次` : '還沒念過';
     const b = btn('', 'nov-card', () => nav({ screen: 'novena', id: nov.id }, false));
     b.dataset.id = nov.id;
     const text = el('span', 'nov-card-text');
@@ -533,37 +595,61 @@ function paintList(host) {
   host.append(list);
 }
 
-/* 一個九日敬禮：進度、為誰祈禱、九天的目錄、完成的紀錄 */
+let justMarked = null;         // 剛念完的那一天 { id, n }：回到封面時那支蠟燭（或那個點）點燃一次
+
+/* 封面上「今天」的一塊：最上面一行大字說今天念了沒有，下面是蠟燭（或點點）、進度與提示 */
+function statusBox(nov, run, fin, justN) {
+  const box = el('div', 'nov-status');
+  const tn = todayN(run);
+  const doneToday = !!(tn || fin);
+  box.classList.add(doneToday ? 'is-done' : 'is-due');
+  const head = el('p', 'nov-today');
+  head.append(el('span', 'nov-today-mark', doneToday ? '✓' : ''), el('span', 'nov-today-text',
+    fin ? '九天都念完了' : tn ? '今天念過了' : '今天還沒念'));
+  box.append(head);
+
+  const all = fin ? { days: Object.fromEntries(CN.map((_, i) => [String(i + 1), fin.end])) } : run;
+  if (nov.track === 'candles') {
+    box.append(candleRow(all, justN));
+  } else {
+    const dots = el('div', 'nov-dots');
+    dots.setAttribute('aria-hidden', 'true');
+    for (let n = 1; n <= 9; n++) {
+      const d = el('span', all.days[String(n)] ? 'nov-dot on' : 'nov-dot');
+      if (n === justN) d.classList.add('just-lit');
+      dots.append(d);
+    }
+    box.append(dots);
+  }
+
+  if (fin) {
+    box.append(el('p', 'nov-progress', `${shortDate(fin.start)}開始，今天念完第九天`));
+    return box;
+  }
+  box.append(el('p', 'nov-progress', `已念 ${doneCount(run)} / 9 天 · ${shortDate(run.start)}開始`));
+  const last = lastMarked(run);
+  const next = nextDay(run);
+  if (tn) {
+    // 今天念過的最後一天，以及明天要念的那一天
+    box.append(el('p', 'nov-hint', `今天已念第${CN[tn - 1]}天，明天念第${CN[next - 1]}天`));
+  } else if (gapDays(last) >= 2) {
+    box.append(el('p', 'nov-hint', `上次念是 ${shortDate(last)}，已隔 ${gapDays(last) - 1} 天。可以接著念，也可以重新開始。`));
+  } else {
+    box.append(el('p', 'nov-hint', `今天念第${CN[next - 1]}天`));
+  }
+  return box;
+}
+
+/* 一個九日敬禮（封面）：今天念了沒有、進度、為誰祈禱、九天的目錄、完成的紀錄 */
 function paintNovena(host, nov) {
   const s = readStore();
   const run = s.runs[nov.id] || null;
+  const fin = run ? null : finishedToday(s, nov.id);
+  const justN = justMarked && justMarked.id === nov.id ? justMarked.n : 0;
+  justMarked = null;
   paintHero(host, nov);
   host.append(el('h2', 'nov-title', nov.name), el('p', 'nov-sub', nov.sub));
-
-  if (run) {
-    const status = el('div', 'nov-status');
-    status.append(el('p', 'nov-progress', `已念 ${doneCount(run)} / 9 天 · ${shortDate(run.start)}開始`));
-    if (nov.track === 'candles') {
-      status.append(candleRow(run));
-    } else {
-      const dots = el('div', 'nov-dots');
-      dots.setAttribute('aria-hidden', 'true');
-      for (let n = 1; n <= 9; n++) dots.append(el('span', run.days[String(n)] ? 'nov-dot on' : 'nov-dot'));
-      status.append(dots);
-    }
-    const today = todayKey();
-    const last = lastMarked(run);
-    const next = nextDay(run);
-    if (last === today) {
-      // 今天念過的最後一天，以及明天要念的那一天
-      let todayN = 0;
-      for (let n = 1; n <= 9; n++) if (run.days[String(n)] === today) todayN = n;
-      status.append(el('p', 'nov-hint', `今天已念第${CN[todayN - 1]}天，明天念第${CN[next - 1]}天`));
-    } else if (gapDays(last) >= 2) {
-      status.append(el('p', 'nov-hint', `上次念是 ${shortDate(last)}，已隔 ${gapDays(last) - 1} 天。可以接著念，也可以重新開始。`));
-    }
-    host.append(status);
-  }
+  if (run || fin) host.append(statusBox(nov, run, fin, justN));
 
   const label = el('label', 'nov-intent');
   label.append(el('span', 'nov-intent-label', '為誰祈禱（可留空）'));
@@ -579,24 +665,33 @@ function paintNovena(host, nov) {
   host.append(label);
 
   // 還沒開始的蠟燭：九支都沒點亮，就在「開始」的上面
-  if (!run && nov.track === 'candles') {
+  if (!run && !fin && nov.track === 'candles') {
     host.append(candleRow(null), el('p', 'nov-candle-hint', '每念完一天，點亮一支蠟燭'));
   }
 
+  // 今天還沒念：大的「念第 N 天」。今天念過了就不放（明天的那天在下面的目錄裡標著「明天」）
   const next = nextDay(run);
-  const goBtn = btn(run ?`念第${CN[next - 1]}天` : '開始：念第一天', 'btn btn-primary btn-block nov-go',
-    () => nav({ screen: 'day', id: nov.id, n: next }, false));
-  goBtn.id = 'nov-go';
-  host.append(goBtn);
+  const tn = todayN(run);
+  if (!tn) {
+    const goBtn = btn(run ? `念第${CN[next - 1]}天` : '開始：念第一天', fin ? 'btn btn-block nov-go' : 'btn btn-primary btn-block nov-go',
+      () => openDay(nov.id, next));
+    goBtn.id = 'nov-go';
+    host.append(goBtn);
+  }
 
   const rows = el('div', 'nov-days');
   nov.days.forEach((d, i) => {
     const n = i + 1;
     const doneOn = run ? run.days[String(n)] : null;
-    const b = btn('', 'nov-day', () => nav({ screen: 'day', id: nov.id, n }, false));
+    const b = btn('', 'nov-day', () => openDay(nov.id, n));
     b.dataset.n = String(n);
-    b.append(el('span', 'nov-day-n', `第${CN[i]}天`), el('span', 'nov-day-theme', d.theme),
-      el('span', 'nov-day-date', doneOn ? shortDate(doneOn) : ''));
+    // 右邊：念過的日期；今天念的那天寫「✓ 今天」；接下來要念的那天寫「今天念」或「明天」
+    let tag = doneOn ? (doneOn === todayKey() ? '✓ 今天' : shortDate(doneOn)) : '';
+    if (run && n === next) tag = tn ? '明天' : '今天念';
+    if (doneOn === todayKey()) b.classList.add('is-today');
+    if (run && n === next) b.classList.add(tn ? 'is-tomorrow' : 'is-due');
+    if (doneOn) b.classList.add('is-done');
+    b.append(el('span', 'nov-day-n', `第${CN[i]}天`), el('span', 'nov-day-theme', d.theme), el('span', 'nov-day-date', tag));
     rows.append(b);
   });
   host.append(rows);
@@ -634,10 +729,18 @@ function paintDay(host, nov, n) {
   const pic = picImg(nov, 'nov-day-pic', n - 1);
   if (pic) head.append(pic);
   const headText = el('div', 'nov-day-head-text');
-  headText.append(el('p', 'nov-crumb', nov.name), el('h2', 'nov-day-title', `第${CN[n - 1]}天`));
+  // 名稱可以按：回到封面
+  const crumb = btn(nov.name, 'nov-crumb', () => toCover(nov.id));
+  crumb.setAttribute('aria-label', `回到${nov.name}`);
+  headText.append(crumb, el('h2', 'nov-day-title', `第${CN[n - 1]}天`));
   if (day.theme) headText.append(el('p', 'nov-theme', day.theme));
   head.append(headText);
   host.append(head);
+  // 今天已經念過別的一天：說一聲，免得一天念了兩天還不知道
+  const tn = todayN(run);
+  if (tn && tn !== n && !doneOn) {
+    host.append(el('p', 'nov-day-note', `今天已念第${CN[tn - 1]}天${nextDay(run) === n ? '，這一天是明天的' : ''}。`));
+  }
   if (intent) host.append(el('p', 'nov-for', `為：${intent}`));
 
   for (const c of nov.open) for (const node of blockEl(c)) host.append(node);
@@ -671,7 +774,7 @@ function paintDay(host, nov, n) {
   const finished = !run ? s.done.filter((e) => e.id === nov.id && e.end === todayKey()).pop() : null;
   if (finished) {
     bottom.append(el('p', 'nov-done nov-finished', `九天都念完了（${shortDate(finished.start)}開始）`));
-    const rec = btn('看念完的紀錄', 'btn btn-block', () => nav({ screen: 'novena', id: nov.id }, false));
+    const rec = btn('看念完的紀錄', 'btn btn-block', () => toCover(nov.id));
     rec.id = 'nov-records-go';
     bottom.append(rec);
   } else if (!doneOn) {
@@ -685,21 +788,25 @@ function paintDay(host, nov, n) {
     bottom.append(undo);
     const after = nextDay(run);
     if (after) {
-      const see = btn(`看第${CN[after - 1]}天`, 'btn btn-block', () => nav({ screen: 'day', id: nov.id, n: after }, false));
+      const see = btn(`看第${CN[after - 1]}天`, 'btn btn-block', () => swapDay(nov.id, after));
       see.id = 'nov-see';
       bottom.append(see);
     }
   }
+  // 讀到最後，一按就回到封面
+  const back = btn(`‹ 回到${nov.name}`, 'btn btn-quiet btn-block nov-to-cover', () => toCover(nov.id));
+  back.id = 'nov-cover';
+  bottom.append(back);
   host.append(bottom);
 
   const pn = el('div', 'nov-pn');
   if (n > 1) {
-    const prev = btn(`‹ 第${CN[n - 2]}天`, 'btn btn-quiet nov-prev', () => nav({ screen: 'day', id: nov.id, n: n - 1 }, true));
+    const prev = btn(`‹ 第${CN[n - 2]}天`, 'btn btn-quiet nov-prev', () => swapDay(nov.id, n - 1));
     prev.id = 'nov-prev';
     pn.append(prev);
   }
   if (n < 9) {
-    const next = btn(`第${CN[n]}天 ›`, 'btn btn-quiet nov-next', () => nav({ screen: 'day', id: nov.id, n: n + 1 }, true));
+    const next = btn(`第${CN[n]}天 ›`, 'btn btn-quiet nov-next', () => swapDay(nov.id, n + 1));
     next.id = 'nov-next';
     pn.append(next);
   }
@@ -751,13 +858,20 @@ function start() {
   document.getElementById('novena-continue').addEventListener('click', () => {
     load().then(() => {
       const acts = activeRuns();
-      // 只有一個就直接到那一天；有好幾個就到目錄去選
-      if (acts.length === 1) nav({ screen: 'day', id: acts[0].nov.id, n: nextDay(acts[0].run) }, false);
-      else if (acts.length > 1) nav({ screen: 'list' }, false);
+      // 只有一個：今天還沒念就直接到那一天（底下墊著封面，返回或念完都回到封面）；念過了就打開封面。
+      // 有好幾個就到目錄去選
+      if (acts.length === 1) {
+        const [{ nov, run }] = acts;
+        if (todayN(run)) nav({ screen: 'novena', id: nov.id }, false);
+        else openDay(nov.id, nextDay(run));
+      } else if (acts.length > 1) nav({ screen: 'list' }, false);
     }).catch(() => toast('無法載入九日敬禮的資料'));
   });
   document.getElementById('novena-open').addEventListener('click', () => nav({ screen: 'list' }, false));
-  document.getElementById('novena-back').addEventListener('click', () => history.back());
+  // 上方的 ‹：某一天一律回到封面；其他畫面照返回紀錄退一層
+  document.getElementById('novena-back').addEventListener('click', () => {
+    if (shown && shown.screen === 'day') toCover(shown.id); else history.back();
+  });
   // 切到別的程式再回來，系統會收回螢幕不熄：還在某一天的畫面就再要一次
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && current === 'novena' && shown && shown.screen === 'day') requestWake();

@@ -58,7 +58,11 @@ ok('both kinds add up', (await stats()).includes('2累計次數'));
 await page.click('[data-go="history"]');
 ok('history lists both', await page.locator('#log li').count() === 2);
 ok('and distinguishes them', (await page.textContent('#log')).includes('補記'));
-ok('the bouquet has a flower for each', await page.locator('#rose .flower.chaplet').count() === 2);
+// 每月一日，昨天補記的那次是上個月的：它在後面上個月的花束裡
+const sameMonth = yest.getMonth() === new Date().getMonth();
+ok('the bouquet has a flower for each', sameMonth
+  ? await page.locator('#rose .flower.chaplet').count() === 2
+  : await page.locator('#rose .flower.chaplet').count() === 1 && await page.locator('#rose .bq-past-flower.chaplet').count() === 1);
 
 // 備份要保住 offline 這個來源
 await page.click('#view-history [data-go="home"]');

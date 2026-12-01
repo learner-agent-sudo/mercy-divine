@@ -190,8 +190,10 @@ they are for the examination at hand, and are cleared once the confession is rec
 
 Another card on the home screen: novenas, prayed every day for nine days in a row. **打開** lists
 them; **念第 N 天** (once one is under way) opens the next day, or, when more than one novena is
-under way, **繼續念** opens the list. Each novena has its own picture, on its card, at the top
-of its page and beside each day's title. There are four:
+under way, **繼續念** opens the list. The card also says whether today's day is done: 今天還沒念
+in red, or, once read, a ticked **✓ 今天已念** button (which just opens the novena) with
+今天念了第 N 天，明天念第 N+1 天 above it. Each novena has its own picture, on its card, at the
+top of its page and beside each day's title. There are four:
 
 - **煉靈九日敬禮** (for the souls in purgatory): each day has a theme, the souls' answer and their
   appeal, then the closing prayers (天主經 and 聖母經 open on the page). Its progress is nine candles, all unlit at first, and each day read lights one
@@ -209,8 +211,20 @@ How it works:
 - The day screen shows everything said that day, in order. Where a novena has a common opening,
   a heading (第 N 天 · theme) marks where the day's own prayer starts. The prayers to be said
   (天主經, 聖母經, 聖三光榮經) open to show their text.
-- **念完第 N 天** marks the day with today's date (after the ninth, every day reads 九天都念完了
-  until tomorrow); **取消這天的紀錄** undoes it after a confirm. ‹ and › move between days.
+- **Today first.** The top of a novena's page (its cover) says in large type whether today is
+  done — a gold ✓ 今天念過了, or a red 今天還沒念 with 今天念第 N 天 under it — above the candles or
+  dots. The big **念第 N 天** button is only there while today is still to do; in the list of days
+  the one due is marked 今天念, the one read today ✓ 今天, and once today is done the next one is
+  marked 明天. The list of novenas says ✓ 今天已念 or 今天還沒念 on each card under way.
+- **念完第 N 天** marks the day with today's date and takes you straight back to the cover,
+  where that day's candle lights (or its dot fills). After the ninth, the cover reads 九天都念完了
+  with all nine lit, and every day reads 九天都念完了 until tomorrow. **取消這天的紀錄** undoes a
+  day after a confirm. ‹ and › move between days; opening a day that is not today's when today is
+  already done says so (今天已念第 N 天，這一天是明天的).
+- **Getting back.** A day always sits on top of its novena's cover: the ‹ at the top, the
+  novena's name above the day's title, **‹ 回到…** at the foot of the day, and the phone's back
+  button all go to the cover. Opening a day from the home card puts the cover underneath it too,
+  so back goes day → cover → home. The bar at the top shows the novena's name.
 - Each novena keeps one run at a time. The screen shows how many days are done and when it began.
   If a day was missed, it says how many days have passed and that you can carry on or start again;
   **重新開始** clears the run.

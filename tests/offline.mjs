@@ -103,10 +103,10 @@ await page.click('#nov-go');
 await page.waitForSelector('.nov-answer p');
 ok('a day opens offline, with both prayers', (await page.locator('.nov-answer p').count()) > 0 && (await page.locator('details.nov-pr').count()) === 2);
 await page.click('#nov-mark');
-await page.waitForSelector('#nov-undo');
+await page.waitForSelector('.nov-status.is-done');      // 念完回到封面
 const novOffline = await page.evaluate(() => JSON.parse(localStorage.getItem('mercy.novena.v1')).runs.souls.days);
 ok('a novena day is recorded offline', novOffline['1'] !== undefined);
-for (let i = 0; i < 3; i++) await page.click('#novena-back');
+for (let i = 0; i < 2; i++) await page.click('#novena-back');
 await page.waitForSelector('#view-home.active');
 
 // 全新分頁、仍然無網路
