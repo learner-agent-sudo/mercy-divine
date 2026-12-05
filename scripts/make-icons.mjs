@@ -48,24 +48,25 @@ const inTri = (px, py, [ax, ay], [bx, by], [cx, cy]) => {
 };
 const inBar = (px, py, x0, y0, x1, y1) => px >= x0 && px <= x1 && py >= y0 && py <= y1;
 
-const GROUND_IN = [50, 37, 32], GROUND_OUT = [17, 12, 10];
-const GOLD = [246, 231, 200], PALE = [214, 233, 245], RED = [209, 74, 62], HALO = [244, 227, 194];
-const APEX = [0.5, 0.42];
+const GROUND_IN = [52, 38, 30], GROUND_OUT = [17, 12, 10];
+const GOLD = [247, 229, 186], RAY = [233, 192, 112], HALO = [245, 224, 172];
+const CENTRE = [0.5, 0.46];   // 光從十字架的交叉處放出來
+const RAYS = 28;              // 長短相間的光芒，四面八方：每日靈修的總圖示，不專屬哪一種祈禱
 
 // Colour at a point in unit space. `inset` shrinks the art for the safe zone of maskable icons.
 function sample(ux, uy, inset) {
   const x = 0.5 + (ux - 0.5) / inset;
   const y = 0.5 + (uy - 0.5) / inset;
-  const d = Math.hypot(x - 0.5, y - 0.38);
-  let c = mix(GROUND_IN, GROUND_OUT, d / 0.78);
-  if (x >= 0 && x <= 1 && y >= 0 && y <= 1) {
-    const fade = Math.max(0, 1 - (y - APEX[1]) / 0.62);
-    if (inTri(x, y, APEX, [0.06, 1.04], [0.44, 1.04])) c = over(c, PALE, 0.72 * fade);
-    if (inTri(x, y, APEX, [0.94, 1.04], [0.56, 1.04])) c = over(c, RED, 0.72 * fade);
-  }
-  const halo = Math.hypot(x - 0.5, y - 0.47);
-  if (halo < 0.32) c = over(c, HALO, 0.34 * (1 - halo / 0.32) ** 1.6);
-  if (inBar(x, y, 0.462, 0.255, 0.538, 0.715) || inBar(x, y, 0.345, 0.400, 0.655, 0.472)) c = GOLD;
+  let c = mix(GROUND_IN, GROUND_OUT, Math.hypot(x - 0.5, y - 0.42) / 0.8);
+  const rx = x - CENTRE[0], ry = y - CENTRE[1];
+  const r = Math.hypot(rx, ry);
+  const k = ((Math.atan2(ry, rx) / (2 * Math.PI)) * RAYS + RAYS + 0.5) % RAYS;   // 第幾道光，以及在那一道裡的位置
+  const n = Math.floor(k), f = k - n;
+  const len = n % 2 ? 0.44 : 0.6;
+  const across = Math.max(0, 1 - Math.abs(f - 0.5) / 0.22);
+  if (across > 0 && r > 0.04 && r < len) c = over(c, RAY, 0.5 * across * (1 - r / len) ** 1.3);
+  if (r < 0.3) c = over(c, HALO, 0.42 * (1 - r / 0.3) ** 1.6);
+  if (inBar(x, y, 0.462, 0.24, 0.538, 0.74) || inBar(x, y, 0.33, 0.386, 0.67, 0.458)) c = GOLD;
   return c;
 }
 

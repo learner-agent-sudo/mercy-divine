@@ -1,7 +1,8 @@
-/* 救主慈悲串經 — 離線誦念與紀錄
-   資料只存在本機，不會上傳。經文內容見 data/prayers.json。 */
+/* 每日靈修 — 離線的祈禱（救主慈悲串經、玫瑰經）與紀錄，也是整個 app 的骨架：首頁、設定、聖像、備份。
+   讀經、修和聖事、九日敬禮各在自己的檔案裡。資料只存在本機，不會上傳。經文內容見 data/prayers.json。 */
 'use strict';
 
+const APP_NAME = '每日靈修';     // 桌面圖示下面、標題列、備份檔的名字（manifest.webmanifest 與 index.html 裡也要一樣）
 const K_RECORDS = 'mercy.records.v1';
 const K_SETTINGS = 'mercy.settings.v1';
 const CN_NUM = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
@@ -985,8 +986,36 @@ function renderHome() {
   if (typeof renderConfessionHome === 'function') renderConfessionHome();
   // 九日敬禮的卡片在 novena.js，同上
   if (typeof renderNovenaHome === 'function') renderNovenaHome();
+  renderTodayStrip();
   // 備份提醒在最下面
   renderBackupState();
+}
+
+/* 首頁最上面「今天」一列：每一部分今天該做的，做了沒有。祈禱一定在；今日福音、進行中的九日敬禮
+   由 bible.js、novena.js 回報（沒有就不列）。點一個就打開那一部分。 */
+function renderTodayStrip() {
+  const host = document.getElementById('home-today');
+  if (!host) return;
+  const items = [{
+    key: 'prayer', label: '祈禱', done: (dayCounts().get(dayKey(new Date())) || 0) > 0, say: ['已念', '還沒念'],
+    open: () => $('[data-go="history"]').click(),
+  }];
+  for (const f of [window.bibleToday, window.novenaToday]) {
+    const it = typeof f === 'function' ? f() : null;
+    if (it) items.push(it);
+  }
+  host.textContent = '';
+  host.append(el('span', 'home-today-k', '今天'));
+  for (const it of items) {
+    const b = el('button', it.done ? 'today-chip is-done' : 'today-chip');
+    b.type = 'button';
+    b.dataset.key = it.key;
+    b.append(el('span', 'today-chip-mark', it.done ? '✓' : ''), el('span', 'today-chip-label', it.label));
+    b.setAttribute('aria-label', `${it.label}：今天${it.done ? it.say[0] : it.say[1]}`);
+    b.addEventListener('click', it.open);
+    host.append(b);
+  }
+  host.hidden = false;
 }
 
 function renderStats(node, pairs) {
@@ -1596,7 +1625,7 @@ function renderSettings() {
     SETS.map((set) => {
       const m = (set.mysterySets || [])[0] || null;
       return `${set.short || set.title} ${buildSteps(set, m).length} 步`;
-    }).join('、') + `，聖像 ${IMAGES.length} 張。所有紀錄只存在此裝置，不會上傳。`;
+    }).join('、') + `；另有讀經與今日福音、九日敬禮、修和聖事；聖像 ${IMAGES.length} 張。所有紀錄只存在此裝置，不會上傳。`;
 
   if (navigator.storage && navigator.storage.persisted) {
     navigator.storage.persisted().then((ok) => {
@@ -2062,7 +2091,7 @@ async function exportRecords() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `mercy-chaplet-records-${dayKey(new Date())}.json`;
+  a.download = `${APP_NAME}備份-${dayKey(new Date())}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -2082,10 +2111,10 @@ const canShareFiles = () => fileShareOK(new File(['{}'], 'x.txt', { type: 'text/
 async function shareBackup() {
   const b = await buildBackup();
   if (!b) { toast('尚無紀錄可匯出'); return; }
-  const file = new File([b.json], `mercy-backup-${dayKey(new Date())}.txt`, { type: 'text/plain' });
+  const file = new File([b.json], `${APP_NAME}備份-${dayKey(new Date())}.txt`, { type: 'text/plain' });
   if (!fileShareOK(file)) { exportRecords(); return; }
   try {
-    await navigator.share({ files: [file], title: '祈禱紀錄備份' });
+    await navigator.share({ files: [file], title: `${APP_NAME}備份` });
     markBackedUp();
     toast(`已備份 ${b.detail}`);
   } catch (e) {
@@ -2557,7 +2586,7 @@ async function init() {
     return;
   }
 
-  document.title = SETS.map((s) => s.short || s.title).join(' · ');
+  document.title = APP_NAME;
   bind();
   if (INLINE) applyPreviewLimits();
   // 舊版每個位置只存一張；整理成新的形狀後存回去

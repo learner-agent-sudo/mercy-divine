@@ -1,11 +1,23 @@
-# 玫瑰經 · 救主慈悲串經 — Rosary and Divine Mercy Chaplet
+# 每日靈修 — a daily devotional app
 
-An offline prayer app for praying the Rosary and the Chaplet of Divine Mercy in
-Traditional Chinese, with a record of every time you finish.
+An offline Catholic devotional app in Traditional Chinese. It began as the Chaplet of
+Divine Mercy and now holds several parts, each on its own card on the home screen:
+
+- **祈禱** — the Chaplet of Divine Mercy (救主慈悲串經) and the Rosary (玫瑰經), counted bead by
+  bead, with a record of every time you finish;
+- **讀經** — the four Gospels and Acts (思高譯本), with your progress, 今日福音 from the Roman
+  lectionary, the same event in the other Gospels, and who said what;
+- **九日敬禮** — four novenas, nine days each, with today's day ticked;
+- **修和聖事** — getting ready for confession, an examination of conscience, and the words
+  said in the confessional.
 
 Once installed on your phone it works **entirely offline** — no signal, no wifi, no
-account. Your prayer records are stored on the phone only and are never uploaded
-anywhere.
+account. Everything you record is stored on the phone only and is never uploaded
+anywhere. The name, 每日靈修, is set in three places that must agree: `APP_NAME` in
+[`app.js`](app.js) (the tab title and the backup file names), `<title>` and
+`apple-mobile-web-app-title` in [`index.html`](index.html), and `name` / `short_name` in
+[`manifest.webmanifest`](manifest.webmanifest). The icon (a gold cross with rays of light,
+not tied to any one prayer) is drawn by `node scripts/make-icons.mjs`.
 
 ## Installing on your phone
 
@@ -28,8 +40,11 @@ anywhere.
 
 ## Using it
 
-The home screen starts with the date and, under it, the day in the liturgical year with a dot in
-the colour of the vestments. Then a card for each part: **祈禱** (the chaplet and the Rosary,
+The home screen starts with the app's name, the date and, under it, the day in the liturgical
+year with a dot in the colour of the vestments. Under that, **今天** is one row of what each part
+asks of today, ticked in gold once done and a red ring until then: 祈禱 (at least once today),
+今日福音 (its 讀完了), and 九日敬禮 while one is under way (every one under way read today).
+Tapping one opens that part — 祈禱紀錄, today's Gospel, or the novena. Then a card for each part: **祈禱** (the chaplet and the Rosary,
 with a small picture, today's state and the totals), **讀經**, **九日敬禮** and **修和聖事**.
 Every card has a picture on the left with **換圖** under it, so each part can show a photo of
 your own; tapping the picture or the title opens that part, and the small gold button under the
@@ -351,7 +366,8 @@ dates and your novena progress. 設定 → 備份:
   Drive, or to yourself by email or WhatsApp. Chrome on Android will not share `.json` files, so
   this copy is a `.txt` file with the same contents. (The button only appears where sharing files
   works.)
-- **存到下載資料夾** writes the same backup as a `.json` file to Downloads.
+- **存到下載資料夾** writes the same backup as a `.json` file to Downloads. Both are named
+  `每日靈修備份-YYYY-MM-DD`; older backups (`mercy-backup-…`, `mercy-chaplet-records-…`) import the same way.
 - **從備份檔還原** reads either kind back, skipping anything already present — so it is safe to
   import the same file twice, and it works for moving to a new phone.
 

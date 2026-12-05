@@ -392,7 +392,25 @@ function homeToday(text, done) {
   cont.classList.toggle('is-done', !!done);
 }
 
+// 首頁「今天」一列用：有進行中的（或今天剛念完的）九日敬禮才列出；每一個今天都念了才打勾。
+// 點了：只有一個就打開它的封面，好幾個就到列表
+function novenaToday() {
+  if (!data) return null;
+  const s = readStore();
+  const acts = activeRuns();
+  const fin = data.novenas.filter((n) => !s.runs[n.id] && finishedToday(s, n.id));
+  if (!acts.length && !fin.length) return null;
+  const ids = [...acts.map((a) => a.nov.id), ...fin.map((n) => n.id)];
+  return { key: 'novena', label: '九日敬禮', done: acts.every((a) => todayN(a.run)), say: ['已念', '還沒念'],
+    open: () => nav(ids.length === 1 ? { screen: 'novena', id: ids[0] } : { screen: 'list' }, false) };
+}
+
 function renderNovenaHome() {
+  drawNovenaHome();
+  if (data && typeof renderTodayStrip === 'function') renderTodayStrip();
+}
+
+function drawNovenaHome() {
   const line = document.getElementById('novena-home-line');
   const cont = document.getElementById('novena-continue');
   const open = document.getElementById('novena-open');
@@ -887,6 +905,6 @@ function start() {
   }
 }
 
-Object.assign(window, { novenaShow, renderNovenaHome, novenaExport, novenaImport, novenaReady, novenaPictures });
+Object.assign(window, { novenaShow, renderNovenaHome, novenaExport, novenaImport, novenaReady, novenaPictures, novenaToday });
 start();
 })();

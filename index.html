@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>救主慈悲串經</title>
-<meta name="description" content="離線可用的救主慈悲串經誦念與紀錄。">
+<title>每日靈修</title>
+<meta name="description" content="離線可用的每日靈修：玫瑰經與救主慈悲串經、讀經與今日福音、九日敬禮、修和聖事。">
 <meta name="theme-color" content="#14100E" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#F7F2E9" media="(prefers-color-scheme: light)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="慈悲串經">
+<meta name="apple-mobile-web-app-title" content="每日靈修">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -17,7 +17,10 @@
 <body>
 
 <div id="boot" class="boot">
-  <p class="boot-msg">載入中⋯</p>
+  <div class="boot-box">
+    <p class="boot-name">每日靈修</p>
+    <p class="boot-msg">載入中⋯</p>
+  </div>
 </div>
 
 <div id="update-bar" class="update-bar" hidden>
@@ -31,6 +34,7 @@
   <section id="view-home" class="view" aria-label="首頁">
     <header class="home-head">
       <div class="home-when">
+        <p class="home-app">每日靈修</p>
         <h1 class="home-date" id="home-date"></h1>
         <p class="home-lit" id="home-lit" hidden><span class="lit-dot" id="home-lit-dot" aria-hidden="true"></span><span id="home-lit-name"></span></p>
       </div>
@@ -38,6 +42,9 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </header>
+
+    <!-- 今天：每一部分今天該做的做了沒有（祈禱、今日福音、進行中的九日敬禮），由 app.js 填 -->
+    <div class="home-today" id="home-today" role="group" aria-label="今天" hidden></div>
 
     <!-- 祈禱：慈悲串經與玫瑰經。聖像只是這張卡片裡的小圖 -->
     <div class="card hub hub-prayer" id="prayer-home">

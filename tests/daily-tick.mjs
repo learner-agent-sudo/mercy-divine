@@ -263,6 +263,41 @@ ok('C 「首頁的卡片」有三格：讀經、九日敬禮、修和聖事',
 await page.goBack();
 await page.waitForSelector('#view-home.active');
 
+/* ───────────── D. 每日靈修：名字與首頁的「今天」一列 ───────────── */
+
+await fresh();
+ok('D 分頁標題是「每日靈修」', (await page.title()) === '每日靈修');
+ok('D 首頁日期上面寫著「每日靈修」', (await page.textContent('.home-app')) === '每日靈修');
+const manifest = await page.evaluate(async () => (await fetch('manifest.webmanifest')).json());
+ok('D 安裝到手機的名字是「每日靈修」', manifest.name === '每日靈修' && manifest.short_name === '每日靈修');
+const chips = () => page.$$eval('#home-today .today-chip', (els) => els.map((e) => `${e.dataset.key}:${e.classList.contains('is-done') ? 1 : 0}`).join(' '));
+ok('D 全新的手機：今天一列是祈禱、今日福音，都還沒做', (await chips()) === 'prayer:0 gospel:0');
+ok('D 還沒做的有說明（aria-label）', (await page.getAttribute('#home-today [data-key="gospel"]', 'aria-label')) === '今日福音：今天還沒讀');
+// 讀了今天的福音：從那一格進去、按讀完了、回來就打勾
+await page.click('#home-today [data-key="gospel"]');
+await page.waitForSelector('.bible-day-done');
+await tickBtn().click();
+await page.waitForFunction(() => document.querySelector('.bible-day-done')?.classList.contains('is-done'));
+await page.goBack();
+await page.waitForSelector('#view-home.active');
+ok('D 讀完今日福音，回到首頁那一格打勾', (await chips()) === 'prayer:0 gospel:1');
+// 有進行中的九日敬禮，就多一格；今天還沒念
+const yday = addDays(today.date, -1);
+await page.evaluate((d) => localStorage.setItem('mercy.novena.v1', JSON.stringify({ runs: { souls: { start: d, days: { 1: d } } }, done: [], intent: {} })), yday);
+await home();
+await page.waitForSelector('#home-today [data-key="novena"]');
+ok('D 有九日敬禮在念：多一格九日敬禮，今天還沒念', (await chips()) === 'prayer:0 gospel:1 novena:0');
+await page.click('#home-today [data-key="novena"]');
+await page.waitForSelector('.nov-status');
+ok('D 點九日敬禮那一格：打開它的封面', (await page.textContent('.nov-today-text')) === '今天還沒念');
+await page.goBack();
+await page.waitForSelector('#view-home.active');
+await page.click('#home-today [data-key="prayer"]');
+await page.waitForSelector('#view-history.active');
+ok('D 點祈禱那一格：打開祈禱紀錄', await page.isVisible('#view-history.active'));
+await page.goBack();
+await page.waitForSelector('#view-home.active');
+
 ok('no page errors', errors.length === 0);
 if (errors.length) console.log(`       ${errors.join('; ')}`);
 

@@ -2,7 +2,7 @@
   "name": "mercy-divine",
   "version": "1.0.0",
   "private": true,
-  "description": "離線可用的救主慈悲串經誦念與紀錄",
+  "description": "每日靈修：離線可用的祈禱、讀經、九日敬禮與修和聖事",
   "type": "module",
   "scripts": {
     "serve": "python3 -m http.server 8765",

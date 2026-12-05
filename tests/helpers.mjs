@@ -12,7 +12,8 @@ export const openSlotGroup = (page, slot) => page.evaluate((s) => {
 export const fixture = (name) => new URL(`./fixtures/${name}`, import.meta.url).pathname;
 
 export async function launch(opts = {}) {
-  const browser = await chromium.launch({ executablePath: CHROME });
+  // 下載的檔名是中文（每日靈修備份-…）：沒有設語系的機器上 Chromium 會把它改成 download，手機上不會
+  const browser = await chromium.launch({ executablePath: CHROME, env: { ...process.env, LANG: process.env.LANG || 'C.UTF-8' } });
   const context = await browser.newContext({
     viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, locale: 'zh-TW', ...opts,
   });

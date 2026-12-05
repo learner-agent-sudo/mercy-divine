@@ -642,8 +642,16 @@ function renderTodayRow() {
   row.hidden = false;
 }
 
+// 首頁「今天」一列用：今日福音讀了沒有，點了打開今天的福音
+function bibleToday() {
+  if (typeof lectionaryDay !== 'function') return null;
+  return { key: 'gospel', label: '今日福音', done: dayRead(todayKey()), say: ['已讀', '還沒讀'],
+    open: () => nav({ screen: 'today', d: todayKey() }) };
+}
+
 function renderBibleHome() {
   renderTodayRow();
+  if (typeof renderTodayStrip === 'function') renderTodayStrip();
   const line = document.getElementById('bible-home-line');
   const fill = document.getElementById('bible-home-fill');
   if (!line || !fill || !data) return;           // 載入前維持 HTML 裡原本的說明
@@ -1940,6 +1948,6 @@ function start() {
   setTimeout(() => load().then(renderBibleHome, () => {}), 300);
 }
 
-Object.assign(window, { bibleShow, renderBibleHome, bibleExport, bibleImport });
+Object.assign(window, { bibleShow, renderBibleHome, bibleExport, bibleImport, bibleToday });
 start();
 })();
