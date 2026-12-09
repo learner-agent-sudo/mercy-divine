@@ -27,6 +27,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return dayKey(d); };
 const TODAY = dayKey(new Date());
+const TODAY_KEY = () => dayKey(new Date());
 const thisYear = new Date().getFullYear();
 const fullOf = (k) => { const [y, m, d] = k.split('-').map(Number); return `${y}年${m}月${d}日`; };
 const shortOf = (k) => (k.slice(0, 4) === String(thisYear) ? fullOf(k).replace(/^\d{4}年/, '') : fullOf(k));
@@ -543,6 +544,65 @@ await page.waitForSelector('.nov-status.is-done');
 ok('auxilium day 1: marking it works, back on the cover', (await text('.nov-today-text')) === '今天念過了'
    && (await count('.nov-dot.on')) === 1);
 ok('auxilium day 1 fits the narrow screen', await noHScroll());
+
+// ───────────── 數遍數：「聖母經九遍」這類，念一遍點一下 ─────────────
+// 資料：每一個要念幾遍的地方都有 tally，遍數 1 到 50
+const counts = real.novenas.flatMap((n) => [...(n.open || []), ...(n.close || [])].filter((c) => c.kind === 'count').map((c) => [n.id, c]));
+ok(`every count block has a tally (${counts.length} of them)`, counts.length > 0 && counts.every(([, c]) => Array.isArray(c.tally) && c.tally.length
+   && c.tally.every((t) => typeof t.label === 'string' && t.label && Number.isInteger(t.times) && t.times >= 1 && t.times <= 50)));
+const tallyNum = (sel) => text(`${sel} .nov-tally-num`);
+await reset();
+await page.click('#novena-open');
+await page.waitForSelector('.nov-card');
+await page.click('.nov-card[data-id="immaculate"]');
+await page.waitForSelector('.nov-day');
+await page.click('.nov-day[data-n="1"]');
+await page.waitForSelector('.nov-tally');
+const imTally = immaculate.close.find((c) => c.kind === 'count').tally;
+ok('immaculate: one counter per prayer, named as in the file', JSON.stringify(await page.locator('.nov-tally-name').allTextContents())
+   === JSON.stringify(imTally.map((t) => t.label)));
+const HAIL9 = '.nov-tally-row[data-times="9"]';
+ok('聖母經 has nine beads, none filled, and reads 0 / 9', (await count(`${HAIL9} .nov-tally-bead`)) === 9
+   && (await count(`${HAIL9} .nov-tally-bead.on`)) === 0 && (await tallyNum(HAIL9)) === '0 / 9');
+ok('the − is there but off before counting (so the card does not move)', await page.isDisabled(`${HAIL9} .nov-tally-undo`));
+for (let i = 0; i < 4; i++) await page.click(`${HAIL9} .nov-tally-hit`);
+ok('four taps fill four beads: 4 / 9', (await count(`${HAIL9} .nov-tally-bead.on`)) === 4 && (await tallyNum(HAIL9)) === '4 / 9');
+ok('and say so to a screen reader', (await page.getAttribute(`${HAIL9} .nov-tally-hit`, 'aria-label')) === '聖母經，念了 4 遍，共 9 遍');
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForSelector('.nov-tally');
+ok('the count survives a reload', (await tallyNum(HAIL9)) === '4 / 9');
+for (let i = 0; i < 6; i++) await page.click(`${HAIL9} .nov-tally-hit`);
+ok('nine taps (and one more) stop at nine, with a tick', (await tallyNum(HAIL9)) === '✓' && (await count(`${HAIL9}.is-full`)) === 1
+   && (await count(`${HAIL9} .nov-tally-bead.on`)) === 9);
+await page.click(`${HAIL9} .nov-tally-undo`);
+ok('− takes one back: 8 / 9', (await tallyNum(HAIL9)) === '8 / 9' && (await count(`${HAIL9}.is-full`)) === 0);
+await page.click('.nov-tally-row[data-times="1"] .nov-tally-hit');
+ok('a prayer said once is one tap: ticked', (await tallyNum('.nov-tally-row[data-times="1"]')) === '✓');
+ok('the counters fit the narrow screen', await noHScroll());
+await page.click('#nov-next');
+await page.waitForSelector('.nov-day-title:has-text("第二天")');
+ok('each day counts on its own: day 2 starts at 0 / 9', (await tallyNum(HAIL9)) === '0 / 9');
+const tallyStore = await page.evaluate(() => JSON.parse(localStorage.getItem('mercy.novena.tally.v1')));
+ok('the counts are kept for today only', tallyStore.date === TODAY_KEY() && JSON.stringify(tallyStore.pages['immaculate:1']) === JSON.stringify({ c0: [8, 1] }));
+ok('and are not part of the backup', !JSON.stringify(await page.evaluate(() => window.novenaExport())).includes('tally'));
+// 昨天數的不算：換了一天就從頭
+await page.evaluate(() => localStorage.setItem('mercy.novena.tally.v1', JSON.stringify({ date: '2000-01-01', pages: { 'immaculate:1': { c0: [5, 1] } } })));
+await page.click('#nov-prev');
+await page.waitForSelector('.nov-day-title:has-text("第一天")');
+ok('a count from another day is not shown', (await tallyNum(HAIL9)) === '0 / 9');
+// 聖母進教：四種經各三遍，然後兩種各三遍
+await page.goBack();
+await page.waitForSelector('.nov-day');
+await page.goBack();
+await page.waitForSelector('.nov-card');
+await page.click('.nov-card[data-id="auxilium"]');
+await page.waitForSelector('.nov-day');
+await page.click('.nov-day[data-n="1"]');
+await page.waitForSelector('.nov-tally');
+const auTally = auxilium.open.filter((c) => c.kind === 'count').flatMap((c) => c.tally);
+ok('auxilium: six counters, each three times', JSON.stringify(await page.locator('.nov-tally-name').allTextContents()) === JSON.stringify(auTally.map((t) => t.label))
+   && (await count('.nov-tally-row[data-times="3"]')) === 6);
+ok('auxilium: the first is 天主經 0 / 3', (await text('.nov-tally-name')) === '天主經' && (await tallyNum('.nov-tally-row')) === '0 / 3');
 
 // ───────────── 點點的九日敬禮不變：精神（spirit）還是九個點 ─────────────
 await reset();

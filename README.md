@@ -226,6 +226,14 @@ How it works:
 - The day screen shows everything said that day, in order. Where a novena has a common opening,
   a heading (第 N 天 · theme) marks where the day's own prayer starts. The prayers to be said
   (天主經, 聖母經, 聖三光榮經) open to show their text.
+- **Counting.** Wherever a prayer is said a number of times (聖母經九遍, 各三遍, 一遍天主經…),
+  each prayer has a counter under the line: a card with its name, `3 / 9` and a row of beads.
+  Tap the card once per prayer; the beads fill, it vibrates like the rosary counter (two pulses
+  when one is left, three when the count is full) and a full count shows ✓ and stops counting.
+  **−** beside it takes one back. Counts are kept for that day only (so leaving the screen or
+  reloading keeps them) and start again the next day; they stay on the phone and are not in the
+  backup. The prayers and the number of times are the `tally` of each `count` block in
+  `data/novenas.json`.
 - **Today first.** The top of a novena's page (its cover) says in large type whether today is
   done — a gold ✓ 今天念過了, or a red 今天還沒念 with 今天念第 N 天 under it — above the candles or
   dots. The big **念第 N 天** button is only there while today is still to do; in the list of days

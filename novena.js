@@ -5,6 +5,9 @@
 'use strict';
 
 const K_NOV = 'mercy.novena.v1';
+// 念某一天時數到第幾遍（聖母經九遍之類）：只記今天的，換了一天就從頭；只在本機，不進備份
+const K_TALLY = 'mercy.novena.tally.v1';
+const TALLY_MAX = 50;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 864e5;
 const CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
@@ -761,7 +764,8 @@ function paintDay(host, nov, n) {
   }
   if (intent) host.append(el('p', 'nov-for', `為：${intent}`));
 
-  for (const c of nov.open) for (const node of blockEl(c)) host.append(node);
+  const page = `${nov.id}:${n}`;
+  nov.open.forEach((c, i) => { for (const node of blockEl(c, page, `o${i}`)) host.append(node); });
   // 共同的開始部分之後，標出今天自己的部分從這裡開始
   if (nov.open.length && (day.theme || day.text.length || day.answer.length)) {
     host.append(el('h3', 'nov-part nov-part-day', day.theme ? `第${CN[n - 1]}天 · ${day.theme}` : `第${CN[n - 1]}天`));
@@ -785,7 +789,7 @@ function paintDay(host, nov, n) {
     host.append(tx);
   }
 
-  for (const c of nov.close) for (const node of blockEl(c)) host.append(node);
+  nov.close.forEach((c, i) => { for (const node of blockEl(c, page, `c${i}`)) host.append(node); });
 
   const bottom = el('div', 'nov-bottom');
   // 今天剛念完九天：每一天都顯示「九天都念完了」，不再出現念完的按鈕（明天起才可再開始）
@@ -835,7 +839,87 @@ function paintDay(host, nov, n) {
 const paras = (v) => (typeof v === 'string' ? [v] : Array.isArray(v) ? strs(v) : []);
 
 // 開始與結尾的每一項：小標題、經文段落、祈禱（金框）、啟應的一句、一句短句、或要念的經（可展開看經文）
-function blockEl(c) {
+/* ── 數遍數：「聖母經九遍」這類，念一遍點一下 ───────────── */
+// 今天的紀錄 { date, pages: { 'souls:3': { c0: [1, 0] } } }；不是今天的就丟掉
+function readTally() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(K_TALLY) || 'null'); } catch { raw = null; }
+  const today = todayKey();
+  if (!raw || typeof raw !== 'object' || raw.date !== today || !raw.pages || typeof raw.pages !== 'object') return { date: today, pages: {} };
+  return raw;
+}
+function tallyCounts(page, key, items) {
+  const got = ((readTally().pages[page] || {})[key]) || [];
+  return items.map((it, j) => {
+    const v = Number.isInteger(got[j]) ? got[j] : 0;
+    return Math.max(0, Math.min(it.times, v));
+  });
+}
+function saveTally(page, key, counts) {
+  const t = readTally();
+  t.pages[page] = { ...(t.pages[page] || {}), [key]: counts };
+  try { localStorage.setItem(K_TALLY, JSON.stringify(t)); } catch { /* 存不下就只在畫面上數 */ }
+}
+// 資料裡的 tally：每一項經名與遍數，寫錯的略過
+const tallyItems = (c) => (Array.isArray(c.tally) ? c.tally : [])
+  .filter((it) => it && typeof it.label === 'string' && it.label && Number.isInteger(it.times) && it.times >= 1 && it.times <= TALLY_MAX)
+  .map((it) => ({ label: it.label.slice(0, 40), times: it.times }));
+
+// 震動：和念玫瑰經數珠一樣——每一遍一下；只剩最後一遍時兩下；數滿三下；退一遍輕輕一下
+function tallyBuzz(kind) {
+  if (typeof buzz !== 'function' || typeof BUZZ !== 'object' || document.hidden) return;
+  buzz(BUZZ[kind] || BUZZ.bead);
+}
+
+/* 每一種經一張小卡：上面是經名與「3 / 9」，下面是一排珠子。點卡片就數一遍，數滿了打勾；
+   右邊的「−」退回一遍（點錯時用）。 */
+function tallyEl(items, page, key) {
+  const counts = tallyCounts(page, key, items);
+  const wrap = el('div', 'nov-tally');
+  items.forEach((it, j) => {
+    const row = el('div', 'nov-tally-row');
+    row.dataset.times = String(it.times);
+    const hit = btn('', 'nov-tally-hit', () => {
+      if (counts[j] >= it.times) return;
+      counts[j]++;
+      saveTally(page, key, counts);
+      show();
+      const left = it.times - counts[j];
+      tallyBuzz(left === 0 ? (it.times >= 3 ? 'decadeDone' : 'bead') : left === 1 && it.times >= 3 ? 'lastBead' : 'bead');
+    });
+    const head = el('span', 'nov-tally-head');
+    const name = el('span', 'nov-tally-name', it.label);
+    const num = el('span', 'nov-tally-num');
+    head.append(name, num);
+    const beads = el('span', 'nov-tally-beads');
+    beads.setAttribute('aria-hidden', 'true');
+    for (let k = 0; k < it.times; k++) beads.append(el('span', 'nov-tally-bead'));
+    hit.append(head, beads);
+    const undo = btn('−', 'nov-tally-undo', () => {
+      if (!counts[j]) return;
+      counts[j]--;
+      saveTally(page, key, counts);
+      show();
+      tallyBuzz('back');
+    });
+    undo.setAttribute('aria-label', `${it.label}少數一遍`);
+    const show = () => {
+      const k = counts[j];
+      const full = k >= it.times;
+      row.classList.toggle('is-full', full);
+      num.textContent = full ? '✓' : it.times === 1 ? '' : `${k} / ${it.times}`;
+      beads.querySelectorAll('.nov-tally-bead').forEach((b, x) => b.classList.toggle('on', x < k));
+      hit.setAttribute('aria-label', `${it.label}，${it.times === 1 ? (full ? '念過了' : '點一下表示念過') : `念了 ${k} 遍，共 ${it.times} 遍`}`);
+      undo.disabled = !k;            // 一直佔著位置：卡片不會在手指底下變窄
+    };
+    show();
+    row.append(hit, undo);
+    wrap.append(row);
+  });
+  return wrap;
+}
+
+function blockEl(c, page, key) {
   if (c.kind === 'title') return [el('h3', 'nov-part', str(c.text))];
   if (c.kind === 'text') {
     const d = el('div', 'nov-text');
@@ -856,6 +940,8 @@ function blockEl(c) {
   if (c.kind === 'line') return [el('p', 'nov-line', str(c.text))];
   if (c.kind === 'count') {
     const out = [el('p', 'nov-line', str(c.text))];
+    const items = tallyItems(c);
+    if (items.length && page) out.push(tallyEl(items, page, key));
     for (const id of Array.isArray(c.prayers) ? c.prayers : []) {
       const p = findPrayer(id);
       if (!p) continue;
