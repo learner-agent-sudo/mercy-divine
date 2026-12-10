@@ -1,8 +1,14 @@
 {
-  "note": "讀經的參考資料：外部網站的連結。這裡只放網站名稱、網址和自己寫的一句說明，不抄、不存網站的內容（內容的版權屬於各網站）；按了用瀏覽器打開，要上網。group 是分組；books 是用在哪幾卷（mat、mrk、luk、jhn、act），會在那一卷的章末與今日福音下面列出；search 是站內搜尋的網址，{q} 換成那一卷的書名加上 query；daily 是某一天的網址，{mmddyy} 換成那一天（月日年各兩位）。",
+  "note": "讀經的參考資料：外部網站的連結。這裡只放網站名稱、網址和自己寫的一句說明，不抄、不存網站的內容（內容的版權屬於各網站）；按了用瀏覽器打開，要上網。group 是分組；books 是用在哪幾卷（mat、mrk、luk、jhn、act），會在那一卷的章末與今日福音下面列出；search 是站內搜尋的網址，{q} 換成那一卷的書名加上 query；daily 是某一天的網址，{mmddyy} 換成那一天（月日年各兩位）；passage 是某一段經文的網址，{book} 換成 passageBooks 裡那一卷在網站上的書名，{c}{v} 換成那一段第一節的章與節（例如 5:1 是 51），讀經的每一章最後會逐段列出，今日福音連到當天經文的第一節。",
   "groups": [
-    { "id": "commentary", "title": "聖經評論與註釋" },
-    { "id": "daily", "title": "每日讀經" }
+    {
+      "id": "commentary",
+      "title": "聖經評論與註釋"
+    },
+    {
+      "id": "daily",
+      "title": "每日讀經"
+    }
   ],
   "links": [
     {
@@ -10,18 +16,66 @@
       "group": "commentary",
       "title": "瑪竇福音 聖經評論",
       "url": "https://www.bibleclaret.com/%e7%91%aa%e7%ab%87%e7%a6%8f%e9%9f%b3-%e8%81%96%e7%b6%93%e8%a9%95%e8%ab%96/",
-      "books": ["mat"],
+      "books": [
+        "mat"
+      ],
       "note": "瑪竇福音的評論與解釋。"
+    },
+    {
+      "id": "claret-mrk",
+      "group": "commentary",
+      "title": "馬爾谷福音 聖經評論",
+      "url": "https://www.bibleclaret.com/the-gospel-according-to-st-mark-cn/",
+      "books": [
+        "mrk"
+      ],
+      "note": "馬爾谷福音的導讀與評論（「讓我們加深認識聖經」系列）。"
+    },
+    {
+      "id": "claret-luk",
+      "group": "commentary",
+      "title": "路加福音 聖經導言及注釋",
+      "url": "https://www.bibleclaret.com/%E8%B7%AF%E5%8A%A0%E7%A6%8F%E9%9F%B3-%E8%81%96%E7%B6%93%E8%A9%95%E8%AB%96/",
+      "books": [
+        "luk"
+      ],
+      "note": "路加福音的導言與注釋。"
+    },
+    {
+      "id": "claret-jhn",
+      "group": "commentary",
+      "title": "若望福音 聖經導言及注釋",
+      "url": "https://www.bibleclaret.com/%E8%8B%A5%E6%9C%9B%E7%A6%8F%E9%9F%B3-%E8%81%96%E7%B6%93%E8%A9%95%E8%AB%96/",
+      "books": [
+        "jhn"
+      ],
+      "note": "若望福音的導言與注釋。"
+    },
+    {
+      "id": "claret-act",
+      "group": "commentary",
+      "title": "宗徒大事錄",
+      "url": "https://www.bibleclaret.com/%E5%AE%97%E5%BE%92%E5%A4%A7%E4%BA%8B%E9%8C%84/",
+      "books": [
+        "act"
+      ],
+      "note": "宗徒大事錄按章的導讀。"
     },
     {
       "id": "claret",
       "group": "commentary",
-      "title": "bibleclaret 聖經評論",
-      "url": "https://www.bibleclaret.com/",
-      "search": "https://www.bibleclaret.com/?s={q}",
-      "query": "聖經評論",
-      "books": ["mrk", "luk", "jhn", "act"],
-      "note": "網站的首頁。馬爾谷、路加、若望福音與宗徒大事錄在章末用站內搜尋找那一卷的評論。"
+      "title": "Bible Claret 中文首頁",
+      "url": "https://www.bibleclaret.com/chinese/",
+      "note": "網站的中文首頁：主日與平日的讀經反省、各卷的導讀等。讀經每一章的最後，逐段連到網站上那一段的經文頁。",
+      "passage": "https://www.bibleclaret.com/shengjing-zh/{book}-{c}{v}/",
+      "passageTitle": "Bible Claret：直接打開這一段",
+      "passageBooks": {
+        "mat": "瑪竇福音",
+        "mrk": "馬爾谷福音",
+        "luk": "路加福音",
+        "jhn": "若望福音",
+        "act": "宗徒大事錄"
+      }
     },
     {
       "id": "usccb",

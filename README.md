@@ -177,10 +177,18 @@ stored, downloaded or shown inside the app, so their copyright stays with them a
 nothing to license; the app does not even load their icons, so listing the links, opening a
 chapter or importing a backup never connects to those sites.
 
-- Built-in links are in [`data/resources.json`](data/resources.json): the 瑪竇福音 聖經評論 on
-  bibleclaret.com; for 馬爾谷、路加、若望 and 宗徒大事錄 a search of that site for the book's
-  commentary (until their own pages are added); and the US bishops' daily readings (English),
-  with a link to the same day from the 今日福音 page — handy for checking the day's Gospel.
+- Built-in links are in [`data/resources.json`](data/resources.json): Bible Claret's commentary
+  page for each of the five books (瑪竇福音 聖經評論, 馬爾谷福音 in its 「讓我們加深認識聖經」
+  series, 路加福音 and 若望福音 聖經導言及注釋, and 宗徒大事錄 chapter by chapter) and its Chinese
+  front page; and the US bishops' daily readings (English), with a link to the same day from the
+  今日福音 page — handy for checking the day's Gospel. (A link can instead carry a site-search
+  address, `search`, for a book without its own page.)
+- **Straight to the passage.** At the end of every chapter, 參考資料 starts with one link per
+  思高 section of that chapter (e.g. 5:1-12 真福八端), each opening Bible Claret's page for the
+  section's first verse (`/shengjing-zh/瑪竇福音-51/` — book name, then chapter and verse run
+  together, as the site writes them). 今日福音 links the first verse of the day's reading the
+  same way. The address pattern and the site's book names are `passage` / `passageBooks` in
+  `data/resources.json`, so another site with verse pages can be added the same way.
 - A link tied to a book is listed again under **參考資料** at the end of each chapter of that book
   and on its book page, and on 今日福音 when that day's Gospel is from that book.
 - **加入一個連結** adds your own: paste the address, optionally a name, the book whose chapters it

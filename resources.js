@@ -47,10 +47,18 @@ function build(raw) {
     const url = cleanUrl(l.url);
     if (!url) return null;
     const tpl = (t, mark) => (typeof t === 'string' && t.includes(mark) && cleanUrl(t.replace(mark, 'x')) ? t : null);
+    // passage：某一段經文在網站上的頁面；passageBooks 是各卷在網站上的書名
+    const names = {};
+    for (const [b, n] of Object.entries(l.passageBooks && typeof l.passageBooks === 'object' ? l.passageBooks : {})) {
+      if (BOOK_NAME[b] && typeof n === 'string' && n) names[b] = n.slice(0, 20);
+    }
+    const passage = typeof l.passage === 'string' && l.passage.includes('{book}') && l.passage.includes('{c}{v}')
+      && cleanUrl(l.passage.replace('{book}', 'x').replace('{c}{v}', '1')) ? l.passage : null;
     return {
       id: l.id, group: str(l.group, 40), title: str(l.title, 80), url, site: siteOf(url), note: str(l.note, 200),
       books: (Array.isArray(l.books) ? l.books : []).filter((b) => BOOK_NAME[b]),
       search: tpl(l.search, '{q}'), query: str(l.query, 40), daily: tpl(l.daily, '{mmddyy}'),
+      passage: passage && Object.keys(names).length ? passage : null, passageBooks: names, passageTitle: str(l.passageTitle, 60),
     };
   }).filter(Boolean);
   data = { groups, links };
@@ -97,6 +105,24 @@ function readMine() {
 const writeMine = (list) => store.write(K_RES, { links: list });
 
 /* ── 某一卷（某一天）用得到的連結 ───────────────────── */
+// 某一段經文在網站上的頁面（那一段的第一節）：每個有 passage 的網站一組，每一段一個連結
+// passages：[{ c, v, label, title }]，例如 { c: 5, v: 1, label: '5:1-12', title: '真福八端' }
+function passageGroups(book, passages) {
+  const out = [];
+  if (!book || !passages || !passages.length) return out;
+  for (const l of data ? data.links : []) {
+    const name = l.passage && l.passageBooks[book];
+    if (!name) continue;
+    const links = passages.filter((p) => Number.isInteger(p.c) && Number.isInteger(p.v) && p.c > 0 && p.v > 0).map((p) => ({
+      title: [p.label, p.title].filter(Boolean).join(' '),
+      url: l.passage.replace('{book}', encodeURIComponent(name)).replace('{c}{v}', `${p.c}${p.v}`),
+      site: l.site,
+    }));
+    if (links.length) out.push({ title: l.passageTitle || l.title, site: l.site, links });
+  }
+  return out;
+}
+
 // 內建的：這一卷有自己的頁面就連那一頁，沒有就用站內搜尋；有日期就加上按日期的那幾個。再加上自己加給這一卷的
 function linksFor(book, day) {
   const out = [];
@@ -136,12 +162,33 @@ function linkEl(l) {
   return a;
 }
 
-// 章末、今日福音下面的「參考資料」：這一卷沒有任何連結就不畫
-function resourceLinksEl(book, day) {
+// 一段經文的連結：比一般的連結矮一點，左邊是出處，右邊是小標題
+function passageEl(l) {
+  const a = el('a', 'res-link res-passage');
+  a.href = l.url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.referrerPolicy = 'no-referrer';
+  a.append(el('span', 'res-title', l.title), el('span', 'res-out', '↗'));
+  a.setAttribute('aria-label', `${l.title}（${l.site}，在瀏覽器打開）`);
+  a.addEventListener('click', () => { if (navigator.onLine === false) toast('要上網才能打開這個連結'); });
+  return a;
+}
+
+// 章末、今日福音下面的「參考資料」：先是逐段的連結（直接到網站上那一段），再是整卷的與按日期的，
+// 最後是自己加的。這一卷沒有任何連結就不畫
+function resourceLinksEl(book, day, passages) {
   const list = linksFor(book, day);
-  if (!list.length) return null;
+  const groups = passageGroups(book, passages);
+  if (!list.length && !groups.length) return null;
   const sec = el('section', 'res-ctx');
   sec.append(el('h3', 'res-ctx-h', '參考資料'));
+  for (const g of groups) {
+    const box = el('div', 'res-passages');
+    box.append(el('p', 'res-passages-h', g.title));
+    for (const l of g.links) box.append(passageEl(l));
+    sec.append(box);
+  }
   for (const l of list) sec.append(linkEl(l));
   sec.append(el('p', 'hint res-ctx-note', '外部網站，要上網；內容屬於各網站。'));
   return sec;

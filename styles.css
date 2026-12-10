@@ -1442,3 +1442,8 @@ mark { background: color-mix(in srgb, var(--gold) 38%, transparent); color: inhe
 /* 章末、今日福音下面的「參考資料」 */
 .res-ctx { margin-top: 1.4rem; padding-top: .8rem; border-top: 1px solid var(--line); }
 .res-ctx-note { margin: .5rem 0 0; }
+/* 逐段的連結：一段一列，比較矮；整組有一個小標題 */
+.res-passages { margin: .1rem 0 .6rem; }
+.res-passages-h { margin: .4rem 0 .1rem; font-size: .82rem; color: var(--gold); }
+.res-link.res-passage { min-height: 2.75rem; padding: .45rem .2rem; }
+.res-passage .res-title { flex: 1; min-width: 0; font-size: .92rem; font-variant-numeric: tabular-nums; }

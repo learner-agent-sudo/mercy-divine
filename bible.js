@@ -1371,8 +1371,11 @@ function paintChapter(host, st) {
   next.disabled = c >= book.nch;
   pager.append(prev, next);
   host.append(pager);
-  // 參考資料：這一卷的評論等外部連結（resources.js）
-  const res = typeof resourceLinksEl === 'function' ? resourceLinksEl(book.id) : null;
+  // 參考資料：這一章每一段直接連到網站上那一段，再加上這一卷的評論等外部連結（resources.js）
+  // 和這一章重疊的每一段（包括從上一章接過來的那一段）
+  const passages = book.secs.filter((s) => s.hi >= c * 1000 && s.lo <= c * 1000 + 999)
+    .map((s) => ({ c: s.c, v: s.v, label: s.label, title: s.title }));
+  const res = typeof resourceLinksEl === 'function' ? resourceLinksEl(book.id, null, passages) : null;
   if (res) host.append(res);
 
   if (typeof st.y === 'number') return;             // 從上一層退回來：位置由 paint 還原
@@ -1684,7 +1687,9 @@ function paintToday(host, st) {
   rel.append(btn(`在${book.title}第${cnNum(+c0)}章裡讀前後文 ›`, 'btn btn-block bible-day-ctx',
     () => nav({ screen: 'chapter', book: book.id, c: +c0, v: +v0 })));
   // 參考資料：這一卷的評論，以及按日期的每日讀經（可以對照這一天的福音）
-  const res = typeof resourceLinksEl === 'function' ? resourceLinksEl(book.id, key) : null;
+  const [rc, rv] = acc.ranges[0].from.split(':').map(Number);     // 今天的經文從哪一節開始
+  const res = typeof resourceLinksEl === 'function'
+    ? resourceLinksEl(book.id, key, [{ c: rc, v: rv, label: day.gospel.label, title: '今日福音' }]) : null;
   if (res) rel.append(res);
   host.append(rel);
   readMarks(text, book);

@@ -24,6 +24,8 @@ const SITE_URL = 'https://example.net/x';
 const res = await (await fetch(BASE + 'data/resources.json')).json();
 const titlesOf = (g) => res.links.filter((l) => l.group === g).map((l) => l.title);
 const claretMatUrl = res.links.find((l) => l.id === 'claret-mat').url;
+// 五卷各有自己的評論頁
+const bookUrl = (b) => res.links.filter((l) => (l.books || []).includes(b)).map((l) => l.url);
 
 const store = () => page.evaluate(() => JSON.parse(localStorage.getItem('mercy.resources.v1') || 'null'));
 const mineLinks = async () => (await store())?.links ?? [];
@@ -135,8 +137,11 @@ await page.click('.ch-btn[data-c="1"]');
 await page.waitForSelector('.v[data-key]');
 await page.waitForSelector('section.res-ctx');
 let cl = await ctxLinks();
-ok('3 馬爾谷第一章：有 bibleclaret 的站內搜尋連結',
-  cl.some((l) => l.href.startsWith('https://www.bibleclaret.com/?s=')));
+ok('3 馬爾谷第一章：有馬爾谷福音自己的評論頁（data/resources.json 裡的網址）',
+  bookUrl('mrk').length === 1 && cl.some((l) => l.href === bookUrl('mrk')[0]));
+ok('3 data：瑪竇、馬爾谷、路加、若望、宗徒大事錄各有一個評論頁，網址都不同',
+  ['mat', 'mrk', 'luk', 'jhn', 'act'].every((b) => bookUrl(b).length === 1)
+  && new Set(['mat', 'mrk', 'luk', 'jhn', 'act'].map((b) => bookUrl(b)[0])).size === 5);
 ok('3 馬爾谷第一章：有自己加的連結', cl.some((l) => l.href === MARK_URL));
 ok('3 馬爾谷第一章：自己加的連結的網站旁寫著「我加的」',
   cl.some((l) => l.href === MARK_URL && l.site.includes('我加的')));
@@ -153,6 +158,21 @@ ok('3 瑪竇第一章：有 claret-mat 的網址（與 data/resources.json 完�
   cl.some((l) => l.href === claretMatUrl));
 ok('3 瑪竇第一章：沒有馬爾谷的自己加的連結', !cl.some((l) => l.href === MARK_URL));
 
+// 瑪竇第五章：每一段直接連到網站上那一段的第一節（/shengjing-zh/瑪竇福音-51/ 之類），一段一個
+await goHub('books');
+await page.click('.bible-book[data-book="mat"]');
+await page.waitForSelector('.ch-btn[data-c="5"]');
+await page.click('.ch-btn[data-c="5"]');
+await page.waitForSelector('.res-passages');
+const claret = res.links.find((l) => l.passage);
+const verseUrl = (b, c, v) => claret.passage.replace('{book}', encodeURIComponent(claret.passageBooks[b])).replace('{c}{v}', `${c}${v}`);
+const pas = await page.$$eval('.res-passage', (as) => as.map((a) => ({ href: a.getAttribute('href'), text: a.querySelector('.res-title').textContent })));
+ok('3 瑪竇第五章：逐段的連結，第一段是 5:1-12 真福八端，連到 瑪竇福音-51',
+  pas.length >= 3 && pas[0].text === '5:1-12 真福八端' && pas[0].href === verseUrl('mat', 5, 1));
+ok('3 瑪竇第五章：每一段的連結都不同，都在 /shengjing-zh/ 下', new Set(pas.map((x) => x.href)).size === pas.length
+  && pas.every((x) => x.href.startsWith('https://www.bibleclaret.com/shengjing-zh/')));
+ok('3 瑪竇第五章：小標題寫著網站名稱', (await page.textContent('.res-passages-h')) === claret.passageTitle);
+
 // 今日福音：按日期的每日讀經連結（月日年各兩位）
 const now = new Date();
 const pad = (n) => String(n).padStart(2, '0');
@@ -167,6 +187,11 @@ const daily = cl.map((l) => l.href).find((h) => /^https:\/\/bible\.usccb\.org\/b
 ok('3 今日福音：有 usccb 每日讀經的連結（六位數字）', !!daily);
 ok(`3 今日福音：六位數字是今天的 MMDDYY（${mmddyy}）`,
   !!daily && daily.match(/readings\/(\d{6})\.cfm$/)?.[1] === mmddyy);
+const todayPas = await page.$$eval('.res-passage', (as) => as.map((a) => a.getAttribute('href')));
+const firstVerse = await page.$eval('.bible-day-text .v[data-key]', (e) => e.dataset.key);
+const todayBook = await page.evaluate(() => lectionaryDay(new Date()).gospel.book);
+ok(`3 今日福音：一個連結直接到今天經文的第一節（${firstVerse}）`, todayPas.length === 1
+  && todayPas[0] === verseUrl(todayBook, ...firstVerse.split(':').map(Number)));
 
 /* ───────────── 4. 刪除 ───────────── */
 
