@@ -469,29 +469,40 @@ gathered from what each part already records:
 
 - **祈禱** — every chaplet and Rosary, prayed in the app or logged with 補記;
 - **讀經** — every 讀完了 in 讀經, 今日福音 included (one press is one reading, even when the
-  Gospel of the day has several ranges);
+  Gospel of the day has several ranges), each its own flower;
 - **九日敬禮** — every day of a novena prayed, under way or finished.
 
 At the top are the streak (days in a row with any of them; today does not break it until it is
 over), the days with any, and the total.
 
-**The month's bouquet.** One flower per good work: a white flower for each chaplet, a red rose
-for each Rosary (the Rosary is a crown of roses), a gold lily for each day of Bible reading —
-「你們觀察一下田間的百合花怎樣生長」(瑪 6:28) — and a purple flower of nine petals for each
-novena day, one petal for each of the nine. The month's first sits at the centre and the rest
-spiral outward, so the bouquet grows from the middle; with more flowers each is drawn smaller
-and the whole stays in the frame. Under it, a line counts each flower and the days. Touching a
-flower reads out its day and what it was — the time and mysteries of a prayer, the passages
-read, which day of which novena — lifts that day's flowers above a veil and moves the calendar
-to that day. Behind it sit the bouquets of up to two earlier months that have anything (a year
-back at most), misted and labelled; tap one to go to that month.
+**The flowers** are the user's own paintings, one for each kind of good work: a pink rose hung
+with a rosary for each Rosary, the flower of the two rays (red and pale, as in the Divine Mercy
+image) for each chaplet, a sunflower beside an open Bible for each reading, and a purple flower
+of nine petals for each novena day. They were cut out of the picture they came in by
+`scripts/cut-flowers.py` and live in `images/flowers/` as small WebP files with transparent
+backgrounds, a head (for the bouquet and the pots) and the whole flower (for the month's cards).
+Every recorded good work is one flower.
 
-**The calendar and the day.** Under the bouquet, each day of the month has a dot for each kind
-done: red for prayer, gold for reading, purple for a novena. Tap a day to list it underneath —
-prayers and readings with their times in order, 補記 marked, a novena day last since only its
-date is kept. It opens on today, or for another month on its last day with anything. The table
-under that compares the month with the one before: prayers (and of each kind), days of reading
-(passages, and days 今日福音 was ticked), novena days (and which novenas), and days with any.
+**The month, as a garden.** Under the month's name, a chip for each flower counts this month's,
+then the days with any. In the calendar each day is a flower pot holding that day's flowers
+(up to five, every kind present shown at least once) with **+N** in the corner for how many;
+the days of a novena are tinted purple, so its nine days read as a band. Tap a day and it opens
+underneath as a bigger pot, arranged in rows of one kind each — the novena at the top, the
+chaplets on the flanks, the readings in the middle, the roses at the rim — beside a ticked list
+(玫瑰經 × 3, 慈悲串經 × 2, 讀經 × 3, 九日敬禮 × 1 and which day), then every item with its time
+in order, 補記 marked, a novena day last since only its date is kept. It opens on today, or for
+another month on its last day with anything.
+
+**The month's bouquet** follows: all the month's flowers together, the first at the centre and
+the rest spiralling outward; with more flowers each is drawn smaller and the whole stays in the
+frame. Touching a flower reads out its day and what it was — the time and mysteries of a prayer,
+the passage read, which day of which novena — lifts that day's flowers above a veil and moves
+the calendar to that day. Behind it sit the bouquets of up to two earlier months that have
+anything (a year back at most), misted and labelled; tap one to go to that month.
+
+Under the bouquet, a card for each flower shows the whole flower, this month's count and last
+month's (the reading card adds the days read and the days 今日福音 was ticked; the novena card,
+which novenas), and a line totals the month's flowers and days against the month before.
 祈禱紀錄 at the foot lists the prayers newest first, 20 at a time, with × to delete one.
 
 Finished novenas used to keep only their first and last dates; for those the nine days are
@@ -532,7 +543,7 @@ Five suites cover the things that would hurt most if they broke:
 | `tap` | a slow or slightly wobbly touch counts as one bead; drags, swipes and momentum scrolling do not |
 | `haptics` | the five vibration signals stay distinguishable, every pulse is long enough to feel, and the strength setting scales them |
 | `manual-log` | a prayer said elsewhere is recorded, dated, counted with the rest, and stays marked through a backup |
-| `rose` | one flower per prayer (white for the chaplet, a rose for the Rosary), the first at the heart, smaller as the month fills, tapping a flower reads its day and lifts that day's flowers, other months and the earlier bouquets behind, and the calendar shown with it |
+| `rose` | one flower per prayer (the rays flower for the chaplet, a rose for the Rosary), the first at the heart, smaller as the month fills, tapping a flower reads its day and lifts that day's flowers, other months and the earlier bouquets behind, and the calendar shown with it |
 | `rosary` | the mysteries and their scripture, the weekday cycle, the 78-step sequence, and the chaplet still intact beside it |
 | `import-safety` | a backup file from anywhere cannot make the app reach the network or write malformed data |
 | `bible` | books, chapters and sections, marking read (and surviving a reload), parallels and the event pages, timeline, themes, people (their sayings, tabs, context links, speaker chips), log, search, the back button layer by layer, backup import checks, the single-file preview |
@@ -541,7 +552,7 @@ Five suites cover the things that would hurt most if they broke:
 | `novena` | the home card, the list and the nine days, the texts verbatim, marking and undoing a day, the gap notice, the intention kept and copied into the finished record, restart, the back button layer by layer, bad storage |
 | `confession` | the home card and its lines, the six steps in order, the three tabs, the 省察 forms, sections and ticks (with counts, kept through a reload), the rite with its gold-bordered words and 我的省察, the 痛悔經 choice, recording and removing a day, the wording of "how long ago", the back button |
 | `daily-tick` | 今日福音's 讀完了 is a tick per day (unticked by default even when the verses were read, undo keeps verses read before), the week strip, the ticks through a reload and a backup, the liturgical day under the date, the pictures on the home cards and the 修和聖事 page |
-| `deeds` | 善功: prayer, Bible reading and novena days together — the flowers of each kind, the calendar dots, the day's list in order, the numbers against last month, old finished novenas without dates, a backup filling those dates in, unticking 今日福音 taking its reading out, paging the prayer log, an empty start, and a narrow dark screen |
+| `deeds` | 善功: prayer, Bible reading and novena days together — the flowers of each kind (pictures), a pot per calendar day with its count, the day's pot in ordered rows with its ticked list and the items in order, the month's cards against last month, old finished novenas without dates, a backup filling those dates in, unticking 今日福音 taking its reading out, paging the prayer log, an empty start, and a narrow dark screen |
 | `resources` | the 資源 library (built-in groups, links that open outside the app without a referrer), adding your own (missing https, duplicates and non-web addresses refused, the name falls back to the site), 參考資料 at the end of a chapter and on 今日福音 with that day's readings, deleting, the backup round trip, and that nothing ever connects to those sites |
 
 The suites drive a real browser at phone size and fail on any console error.
@@ -569,9 +580,11 @@ data/novenas.json       九日敬禮: the novenas, nine days each, with their op
 data/resources.json     讀經 → 資源: the built-in reference links (addresses only, no content)
 bible/                  the Bible text (思高) and its source notice
 images/                 the pictures
+images/flowers/         the 善功 flowers: a head and the whole flower for each kind (WebP)
 icons/                  app icon
 scripts/make-icons.mjs  regenerates the icons (node scripts/make-icons.mjs)
 scripts/novena-art.py   draws the novena and home-card pictures (python3 scripts/novena-art.py images)
+scripts/cut-flowers.py  cuts the 善功 flowers out of the user's painting (python3 scripts/cut-flowers.py <picture> images/flowers)
 ```
 
 No frameworks and no build step: what is in the repository is exactly what runs.

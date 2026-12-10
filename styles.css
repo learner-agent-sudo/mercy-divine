@@ -424,13 +424,20 @@ img { max-width: 100%; height: auto; display: block; }
 .bq-lifted { pointer-events: none; }
 .bq-lifted .halo { opacity: 1; }
 
+/* 月份下面一排：每一種花幾朵，最後是有善功的天數 */
 .bq-legend {
-  display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .3rem 1.1rem;
-  font-size: .82rem; color: var(--muted); margin: .3rem 0 0; letter-spacing: .03em;
+  display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .35rem;
+  font-size: .8rem; color: var(--muted); margin: .1rem 0 .8rem; letter-spacing: .02em;
 }
-.bq-key { display: inline-flex; align-items: center; gap: .3rem; }
-.bq-key b { color: var(--fg); font-size: .98rem; font-weight: 600; }
-.bq-icon { width: 1.3rem; height: 1.3rem; flex: none; }
+.bq-key {
+  display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .55rem .15rem .25rem;
+  background: var(--sunken); border: 1px solid var(--line); border-radius: 999px; white-space: nowrap;
+}
+.bq-key b { color: var(--fg); font-size: .9rem; font-weight: 600; }
+.bq-icon { width: 1.45rem; height: 1.45rem; flex: none; object-fit: contain; }
+.bq-days { padding: 0 .3rem; }
+.bloom-bouquet { padding-top: .7rem; }
+.bq-title { margin: 0 0 .2rem; text-align: center; font-size: .95rem; letter-spacing: .1em; font-weight: 600; }
 
 .rose-read {
   text-align: center; color: var(--muted); font-size: .85rem;
@@ -444,45 +451,73 @@ img { max-width: 100%; height: auto; display: block; }
   @keyframes flowerIn { from { opacity: 0; transform: scale(.3); } }
 }
 
-/* 月曆：每一天下面幾個小圓點，一種善功一個顏色 */
-.cal { margin-top: .4rem; padding-top: .9rem; border-top: 1px solid var(--line); }
-.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+/* 月曆：每一天一個花盆，那天的善功開在同一個盆裡；右上角是開了幾朵 */
+.cal { margin-top: .2rem; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .3rem; }
 .cal-head h2 { font-size: 1rem; letter-spacing: .08em; }
-.cal-dow, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .2rem; }
+.cal-dow, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .18rem; }
 .cal-dow span { text-align: center; font-size: .72rem; color: var(--muted); padding-bottom: .3rem; }
 .cal-day {
-  font: inherit; font-size: .85rem; color: var(--muted); cursor: pointer;
-  min-height: 2.75rem; padding: .3rem 0 .35rem; border-radius: .55rem;
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: .25rem;
-  background: none; border: 1px solid transparent;
+  font: inherit; font-size: .8rem; color: var(--muted); cursor: pointer; position: relative;
+  min-height: 3.9rem; padding: .2rem .1rem .15rem; border-radius: .55rem;
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  background: none; border: 1px solid transparent; overflow: hidden;
 }
+.cal-n { line-height: 1.15; font-size: .76rem; font-variant-numeric: tabular-nums; text-align: left; padding-left: .1rem; letter-spacing: -.02em; }
 .cal-day.has { color: var(--fg); background: var(--sunken); font-weight: 600; }
+/* 念九日敬禮的日子：淡紫的底，連起來就是那九天 */
+.cal-day.is-novena-day { background: color-mix(in srgb, var(--k-novena) 16%, var(--surface)); }
 .cal-day.today .cal-n { color: var(--accent); font-weight: 700; }
 .cal-day.today { border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
 .cal-day.sel { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .cal-day.future { cursor: default; opacity: .45; }
-.cal-n { line-height: 1.1; font-variant-numeric: tabular-nums; }
-.cal-dots { display: flex; justify-content: center; gap: 3px; min-height: 6px; }
-.cal-dot { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--kc); }
-.is-prayer { --kc: var(--k-prayer); }
-.is-bible  { --kc: var(--k-bible); }
-.is-novena { --kc: var(--k-novena); }
-.cal-key {
-  display: flex; justify-content: center; flex-wrap: wrap; gap: .2rem 1rem;
-  margin: .6rem 0 0; font-size: .78rem; color: var(--muted);
+.cal-plus {
+  position: absolute; top: .2rem; right: .08rem; font-size: .56rem; font-weight: 700; line-height: 1.4;
+  color: var(--gold); background: color-mix(in srgb, var(--gold) 15%, var(--surface));
+  border-radius: 999px; padding: 0 .2rem; font-variant-numeric: tabular-nums; letter-spacing: -.02em;
 }
-.cal-key span { display: inline-flex; align-items: center; gap: .35rem; }
+.cal-plus.is-wide { padding: 0 .1rem; letter-spacing: -.06em; }
+.cal-pot { display: block; width: 100%; max-width: 2.9rem; margin: auto auto 0; aspect-ratio: 1; }
 
-/* 選的那一天：做了什麼 */
-.deed-day { margin-top: .9rem; padding: .8rem .85rem; background: var(--sunken); border-radius: .75rem; }
-.deed-day-h { margin: 0 0 .45rem; font-size: .95rem; font-weight: 600; letter-spacing: .04em; }
-.deed-day-h small { display: block; font-weight: 400; font-size: .78rem; color: var(--muted); letter-spacing: .02em; margin-top: .1rem; }
+/* 花盆（月曆和選的那一天共用）：陶土盆、盆口、土、莖 */
+.pot-body { fill: #C7744A; stroke: #8A4B2A; stroke-width: 1.6; stroke-linejoin: round; }
+.pot-rim  { fill: #D88A5C; stroke: #8A4B2A; stroke-width: 1.6; }
+.pot-soil { fill: #6B4A32; }
+.pot-shine { stroke: #E9A57D; stroke-width: 2.2; stroke-linecap: round; opacity: .7; }
+.pot-stems { fill: none; stroke: #5E8A45; stroke-linecap: round; }
+
+/* 選的那一天：大花盆、每一種幾朵、每一件的時刻 */
+.deed-day { margin-top: .8rem; padding: .8rem .85rem; background: var(--sunken); border-radius: .75rem; }
+.deed-day-h { margin: 0 0 .5rem; font-size: .95rem; font-weight: 600; letter-spacing: .04em; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; }
+.deed-day-n { color: var(--gold); font-size: .85rem; }
+.deed-day-h small { flex-basis: 100%; font-weight: 400; font-size: .78rem; color: var(--muted); letter-spacing: .02em; margin-top: .1rem; }
 .deed-none { margin: 0; font-size: .86rem; color: var(--muted); }
+.deed-pot-row { display: flex; align-items: center; gap: .8rem; margin: 0 0 .5rem; }
+.deed-pot { flex: none; width: 8.4rem; height: 8.4rem; }
+.deed-tally { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; }
+.deed-tally li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .22rem 0; font-size: .92rem; }
+.deed-tally small { flex-basis: 100%; padding-left: 1.5rem; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+.deed-tally small span { word-break: keep-all; }
+.deed-tally-name { white-space: nowrap; }
+/* 窄的手機：花盆小一點，右邊的清單才放得下 */
+@media (max-width: 380px) {
+  .deed-pot-row { gap: .45rem; }
+  .deed-pot { width: 6rem; height: 6rem; }
+  .deed-tally li { font-size: .86rem; gap: .25rem; }
+  .deed-tally small { padding-left: .2rem; }
+  .deed-tally .deed-ico { width: 1.2rem; height: 1.2rem; }
+  .deed-check { width: 1rem; height: 1rem; }
+}
+.deed-check {
+  flex: none; width: 1.15rem; height: 1.15rem; border-radius: .3rem; display: grid; place-items: center;
+  background: var(--gold); color: var(--surface); font-size: .7rem; line-height: 1;
+}
+.deed-ico { flex: none; width: 1.35rem; height: 1.35rem; object-fit: contain; }
+.deed-more { margin: 0 0 .4rem; font-size: .78rem; color: var(--muted); }
 .deed-list { list-style: none; margin: 0; padding: 0; }
-.deed { display: flex; align-items: baseline; gap: .55rem; padding: .45rem 0; border-top: 1px solid var(--line); font-size: .9rem; }
-.deed:first-child { border-top: 0; }
-.deed-dot { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--kc); transform: translateY(-.05rem); }
-.deed-time { flex: none; min-width: 3.6rem; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deed { display: flex; align-items: center; gap: .5rem; padding: .4rem 0; border-top: 1px solid var(--line); font-size: .9rem; }
+.deed .deed-ico { align-self: flex-start; margin-top: .05rem; }
+.deed-time { flex: none; min-width: 3.6rem; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; align-self: flex-start; margin-top: .15rem; }
 .deed-what { flex: 1; min-width: 0; color: var(--fg); overflow-wrap: anywhere; line-height: 1.5; }
 .deed-what small { display: block; color: var(--muted); font-size: .78rem; }
 .deed-tag {
@@ -490,18 +525,25 @@ img { max-width: 100%; height: auto; display: block; }
   padding: .02rem .45rem; font-size: .7rem; white-space: nowrap;
 }
 
-/* 這個月和上個月 */
-.deed-nums { width: 100%; border-collapse: collapse; margin-top: .9rem; font-size: .88rem; }
-.deed-nums th, .deed-nums td { padding: .5rem .25rem; border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
-.deed-nums thead th { font-size: .75rem; font-weight: 600; color: var(--muted); letter-spacing: .06em; padding-top: 0; }
-.deed-nums tbody th { text-align: left; font-weight: 600; }
-.deed-nums tbody th small { display: block; font-weight: 400; font-size: .75rem; color: var(--muted); margin-left: 1rem; overflow-wrap: anywhere; }
-.deed-nums tbody th .deed-dot { display: inline-block; margin-right: .45rem; }
-.deed-nums tbody th small span { white-space: nowrap; }
-.deed-nums td { white-space: nowrap; font-variant-numeric: tabular-nums; width: 4.2rem; }
-.deed-nums td + td { color: var(--muted); }
-.deed-nums tr:last-child th, .deed-nums tr:last-child td { border-bottom: 0; }
-.deed-nums .deed-total th { padding-left: 1rem; }
+/* 這個月的四張小卡片：整朵花、幾次、上個月幾次 */
+.deed-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; margin: 0 0 .7rem; }
+.deed-card {
+  display: flex; align-items: center; gap: .45rem; padding: .55rem .6rem .55rem .35rem;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0;
+}
+.deed-card-img { flex: none; width: 2.9rem; height: 4.4rem; object-fit: contain; }
+.deed-card-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.deed-card-name { font-size: .86rem; letter-spacing: .04em; }
+.deed-card-n { font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.deed-card-sub { font-size: .72rem; color: var(--muted); }
+.deed-card-sub span { display: block; word-break: keep-all; }
+.deed-card-prev { font-size: .72rem; color: var(--muted); }
+.deed-total {
+  margin: 0 0 1.5rem; text-align: center; font-size: .86rem; color: var(--muted);
+  padding: .6rem .8rem; border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-radius: var(--radius);
+}
+.deed-total b { color: var(--fg); font-weight: 600; }
+.deed-total small { display: block; font-size: .74rem; }
 
 .log { list-style: none; margin: 0; padding: 0; }
 .log li {

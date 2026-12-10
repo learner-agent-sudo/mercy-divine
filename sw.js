@@ -1,5 +1,5 @@
 /* 離線快取。修改經文、圖片或程式後，請把 VERSION 加一，手機才會取得新版本。 */
-const VERSION = 'v48';
+const VERSION = 'v49';
 const CACHE = `mercy-divine-${VERSION}`;
 
 const CORE = [
@@ -27,6 +27,14 @@ const CORE = [
   './images/novena-spirit.svg',
   './images/novena-immaculate.svg',
   './images/novena-auxilium.svg',
+  './images/flowers/rosary.webp',
+  './images/flowers/rosary-whole.webp',
+  './images/flowers/chaplet.webp',
+  './images/flowers/chaplet-whole.webp',
+  './images/flowers/bible.webp',
+  './images/flowers/bible-whole.webp',
+  './images/flowers/novena.webp',
+  './images/flowers/novena-whole.webp',
   './bible/matthew.md',
   './bible/mark.md',
   './bible/luke.md',

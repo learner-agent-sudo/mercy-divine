@@ -40,6 +40,16 @@ for (const n of (novenas && novenas.novenas) || []) {
   try { n.picture.file = dataUri(n.picture.file); embedded++; } catch { delete n.picture; }
 }
 
+// 善功的花（使用者畫的圖去背後的 WebP）：花頭與整朵花，一併嵌入
+const FLOWER_KINDS = ['rosary', 'chaplet', 'bible', 'novena'];
+const flowers = {};
+for (const k of FLOWER_KINDS) {
+  for (const f of [k, `${k}-whole`]) {
+    const file = `images/flowers/${f}.webp`;
+    if (existsSync(file)) { flowers[f] = dataUri(file); embedded++; }
+  }
+}
+
 const html = read('index.html');
 const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1]
   .replace(/<script src="(?:bible-parse|app|lectionary|bible|confession|novena|resources)\.js"><\/script>\s*/g, '')
@@ -60,7 +70,8 @@ ${body}
 <script type="application/json" id="data-sets">${json(sets)}</script>
 <script type="application/json" id="data-images">${json(images)}</script>
 <script type="application/json" id="data-bible">${json(bible)}</script>
-${events ? `<script type="application/json" id="data-events">${json(events)}</script>\n` : ''}${people ? `<script type="application/json" id="data-people">${json(people)}</script>\n` : ''}${confession ? `<script type="application/json" id="data-confession">${json(confession)}</script>\n` : ''}${novenas ? `<script type="application/json" id="data-novenas">${json(novenas)}</script>\n` : ''}${resources ? `<script type="application/json" id="data-resources">${json(resources)}</script>\n` : ''}<script>
+${events ? `<script type="application/json" id="data-events">${json(events)}</script>\n` : ''}${people ? `<script type="application/json" id="data-people">${json(people)}</script>\n` : ''}${confession ? `<script type="application/json" id="data-confession">${json(confession)}</script>\n` : ''}${novenas ? `<script type="application/json" id="data-novenas">${json(novenas)}</script>\n` : ''}${resources ? `<script type="application/json" id="data-resources">${json(resources)}</script>\n` : ''}<script type="application/json" id="data-flowers">${json(flowers)}</script>
+<script>
 ${read('app.js')}
 </script>
 <script>

@@ -267,27 +267,32 @@
 
     <div class="stats" id="history-stats"></div>
 
+    <!-- 這個月：每一種花幾朵、月曆（每天一個花盆）、選的那一天 -->
     <div class="bloom">
       <div class="cal-head">
         <button type="button" id="cal-prev" class="icon-btn" aria-label="上個月">‹</button>
         <h2 id="cal-label"></h2>
         <button type="button" id="cal-next" class="icon-btn" aria-label="下個月">›</button>
       </div>
-
-      <figure class="rose" id="rose" aria-label="這個月的善功花束"></figure>
       <p class="bq-legend" id="bq-legend"></p>
-      <p class="rose-read" id="rose-read" aria-live="polite"></p>
 
       <div class="cal" id="cal">
         <div class="cal-dow" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
         <div class="cal-grid" id="cal-grid"></div>
-        <p class="cal-key" aria-hidden="true"><span class="is-prayer"><i class="cal-dot"></i>祈禱</span><span class="is-bible"><i class="cal-dot"></i>讀經</span><span class="is-novena"><i class="cal-dot"></i>九日敬禮</span></p>
       </div>
 
       <div class="deed-day" id="deed-day" aria-live="polite"></div>
-
-      <table class="deed-nums" id="deed-nums" aria-label="這個月和上個月"></table>
     </div>
+
+    <!-- 這個月的花束：一件善功一朵，前兩個月的襯在後面 -->
+    <div class="bloom bloom-bouquet">
+      <h2 class="bq-title" id="bq-title"></h2>
+      <figure class="rose" id="rose" aria-label="這個月的善功花束"></figure>
+      <p class="rose-read" id="rose-read" aria-live="polite"></p>
+    </div>
+
+    <div class="deed-cards" id="deed-cards"></div>
+    <p class="deed-total" id="deed-total"></p>
 
     <h2 class="section-title">祈禱紀錄</h2>
     <ul class="log" id="log"></ul>
