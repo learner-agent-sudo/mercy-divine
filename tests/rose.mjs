@@ -67,13 +67,16 @@ const spread = await page.evaluate((sel) => {
 }, FLOWERS);
 ok('the month\'s first prayer sits at the heart of the bouquet', spread.first < spread.median);
 
-// ── 花束下面那一行 ──
-const legend = await page.textContent('#bq-legend');
-ok('the legend counts each prayer', legend.includes('慈悲串經 6') && legend.includes('玫瑰經 3'));
-ok('and the days either was prayed', legend.includes('4 天'));
-ok('each count carries a picture of its flower',
-   await page.locator('#bq-legend .bq-key[data-set="chaplet"] img').count() === 1
-   && await page.locator('#bq-legend .bq-key[data-set="rosary"] img').count() === 1);
+// ── 花束下面的月份卡片與合計 ──
+const norm = (s) => (s || '').replace(/\s+/g, '');
+const has = (s, needle) => norm(s).includes(norm(needle));
+const cardN = (kind) => page.textContent(`#deed-cards .deed-card[data-kind="${kind}"] .deed-card-n`).then(norm);
+const cardSrc = (kind) => page.getAttribute(`#deed-cards .deed-card[data-kind="${kind}"] img.deed-card-img`, 'src');
+ok('the chaplet card counts 6 次', (await cardN('chaplet')) === norm('6 次'));
+ok('the rosary card counts 3 次', (await cardN('rosary')) === norm('3 次'));
+ok('the total says 4 天有善功', has(await page.textContent('#deed-total'), '4 天有善功'));
+ok('the chaplet card carries its chaplet picture', ((await cardSrc('chaplet')) || '').endsWith('chaplet-whole.webp'));
+ok('the rosary card carries its rosary picture', ((await cardSrc('rosary')) || '').endsWith('rosary-whole.webp'));
 ok('the line below invites a tap', (await page.textContent('#rose-read')).includes('輕觸一朵花'));
 
 // ── 輕觸 ──
@@ -161,7 +164,8 @@ await page.click('#cal-prev');
 await page.waitForTimeout(250);
 ok('the previous month draws its own bouquet', (await page.textContent('#cal-label')) !== label);
 ok('and it has no flowers', await page.locator(FLOWERS).count() === 0);
-ok('its legend reads zero', (await page.textContent('#bq-legend')).includes('0 天'));
+const prevTotal = await page.textContent('#deed-total');
+ok('its total reads 共開了 0 朵花 and 0 天有善功', has(prevTotal, '共開了 0 朵花') && has(prevTotal, '0 天有善功'));
 await page.click('#cal-next');
 await page.waitForTimeout(250);
 ok('coming back restores this month', (await page.textContent('#cal-label')) === label);
@@ -171,7 +175,7 @@ ok('and its flowers return', await page.locator(FLOWERS).count() === 62);
 ok('the calendar and the bouquet are both shown',
    await page.isVisible('#cal') && await page.isVisible('#rose') && !(await page.locator('#cal-toggle').count()));
 
-// ── 之前幾個月的花束襯在後面 ──
+// ── 只看這個月：之前幾個月的紀錄不襯在花束後面，也不出現在卡片與合計裡 ──
 const seedMonths = (spec) => page.evaluate((spec) => {
   const now = new Date();
   const recs = [];
@@ -184,42 +188,45 @@ const seedMonths = (spec) => page.evaluate((spec) => {
   }
   localStorage.setItem('mercy.records.v1', JSON.stringify(recs));
 }, spec);
+const today = new Date();
+const monthNo = (back) => new Date(today.getFullYear(), today.getMonth() - back, 1).getMonth() + 1;
+const CUR = monthNo(0);
+const PREV = monthNo(1);
+const mentions = (s, m) => new RegExp(`(?<!\\d)${m}月`).test(norm(s));
 
-// 這個月沒有紀錄，前兩個月有
+// a. 上個月、上上個月有紀錄，這個月沒有：不露出舊花束，文字只說還沒有紀錄
 await seedMonths([[1, 10, 3, 'chaplet'], [1, 20, 2, 'rosary'], [2, 5, 4, 'chaplet']]);
 await page.reload({ waitUntil: 'networkidle' });
 await page.click('[data-go="history"]');
 await page.waitForTimeout(400);
-ok('earlier months with records sit behind an empty month', await page.locator('#rose .bq-past').count() === 2);
-ok('the empty month still has no flowers of its own', await page.locator(FLOWERS).count() === 0);
-ok('and says the earlier bouquets are behind it',
-   (await page.textContent('#rose-read')).includes('還沒有紀錄') && (await page.textContent('#rose-read')).includes('之前'));
-ok('the earlier bouquets carry their month names', await page.locator('#rose .bq-past-label').count() === 2);
-ok('no earlier flower can be read', await page.locator('#rose .bq-past .flower').count() === 0);
+ok('no earlier bouquet sits behind an empty month', await page.locator('#rose .bq-past').count() === 0);
+ok('the empty month has no flowers', await page.locator(FLOWERS).count() === 0);
+ok('the empty month reads exactly 這個月還沒有紀錄。', (await page.textContent('#rose-read')).trim() === '這個月還沒有紀錄。');
+ok(`cards do not mention ${PREV}月`, !mentions(await page.textContent('#deed-cards'), PREV));
+ok(`total does not mention ${PREV}月`, !mentions(await page.textContent('#deed-total'), PREV));
+ok(`total reads ${CUR}月共開了 0 朵花`, has(await page.textContent('#deed-total'), `${CUR}月共開了 0 朵花`));
 
-await page.locator('#rose .bq-past').first().scrollIntoViewIfNeeded();
-const pastBox = await page.locator('#rose .bq-past').first().boundingBox();
-const pastM = Number(await page.locator('#rose .bq-past').first().getAttribute('data-m'));
-await page.mouse.click(pastBox.x + pastBox.width / 2, pastBox.y + pastBox.height / 2);
-await page.waitForTimeout(300);
-ok('tapping an earlier bouquet switches to its month',
-   (await page.textContent('#cal-label')).endsWith(`${pastM} 月`));
-ok('and that month\'s own flowers are shown', await page.locator(FLOWERS).count() === 4);
+// b. 按上一個月：只有那個月自己的花
+await page.click('#cal-prev');
+await page.waitForTimeout(250);
+ok(`label ends with ${PREV} 月`, (await page.textContent('#cal-label')).trim().endsWith(`${PREV} 月`));
+ok('the previous month shows its own 5 flowers', await page.locator(FLOWERS).count() === 5);
 
-// 這個月有紀錄時，後面不再襯舊的花
+// c. 這個月 3 朵、上個月 2 朵：只看這個月，後面沒有舊花束
 await seedMonths([[0, 3, 3, 'chaplet'], [1, 10, 2, 'rosary']]);
 await page.reload({ waitUntil: 'networkidle' });
 await page.click('[data-go="history"]');
 await page.waitForTimeout(400);
-ok('a month with its own flowers shows the earlier bouquet behind it', await page.locator('#rose .bq-past').count() === 1);
-ok('while its own flowers stay in front', await page.locator(FLOWERS).count() === 3);
-ok('the invitation is unchanged', (await page.textContent('#rose-read')).includes('輕觸一朵花'));
+ok('this month shows its 3 flowers', await page.locator(FLOWERS).count() === 3);
+ok('and no earlier bouquet sits behind them', await page.locator('#rose .bq-past').count() === 0);
 
-await seedMonths([[0, 3, 3, 'chaplet']]);
-await page.reload({ waitUntil: 'networkidle' });
-await page.click('[data-go="history"]');
-await page.waitForTimeout(400);
-ok('with records only this month, nothing sits behind', await page.locator('#rose .bq-past').count() === 0);
+// d. 點花束的空白角落：不換月份
+await page.locator('#rose .bouquet').scrollIntoViewIfNeeded();
+const labelBefore = await page.textContent('#cal-label');
+const bqBox = await page.locator('#rose .bouquet').boundingBox();
+await page.mouse.click(bqBox.x + 6, bqBox.y + 6);
+await page.waitForTimeout(250);
+ok('tapping an empty corner of the bouquet keeps the month', (await page.textContent('#cal-label')) === labelBefore);
 
 console.log(errors.length ? 'ERRORS: ' + errors.join('; ') : 'no console errors');
 await browser.close();

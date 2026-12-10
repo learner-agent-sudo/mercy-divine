@@ -1,4 +1,4 @@
-// 善功頁：祈禱、讀經、九日敬禮放在一起（花束、月曆的格子、選的那一天、和上個月比的數字）
+// 善功頁：祈禱、讀經、九日敬禮放在一起（花束、月曆的格子、選的那一天、月份卡片與合計）
 import { BASE, launch } from './helpers.mjs';
 let failures = 0;
 const ok = (l, p) => { console.log(`${p ? 'PASS' : 'FAIL ***'}  ${l}`); if (!p) failures++; };
@@ -25,6 +25,7 @@ const atNow = () => new Date().toISOString();
 const norm = (s) => (s || '').replace(/\s+/g, '');
 const has = (s, needle) => norm(s).includes(norm(needle));
 const sorted = (a) => JSON.stringify([...a].sort());
+const mentionsMonth = (s, m) => new RegExp(`(?<!\\d)${m}月`).test(norm(s));
 
 // ── 種資料：清空儲存，寫入指定的三個鍵，再重新載入 ──
 async function seedOn(pg, state) {
@@ -120,7 +121,6 @@ const cardInfo = (kind) => page.evaluate((kind) => {
   return {
     n: (el.querySelector('.deed-card-n') || {}).textContent || '',
     sub: [...el.querySelectorAll('.deed-card-sub span')].map((s) => s.textContent),
-    prev: (el.querySelector('.deed-card-prev') || {}).textContent || '',
     src: img ? img.getAttribute('src') || '' : '',
     loaded: !!img && img.complete && img.naturalWidth > 0,
   };
@@ -194,24 +194,31 @@ if (new Date(tomorrow).getMonth() === now.getMonth() && tomorrow.slice(0, 7) ===
   ok('a later day this month is disabled (no later day this month, skipped)', true);
 }
 
+// 這個月：沒有襯在後面的舊花束；卡片與合計只說這個月
+ok('this month has no earlier bouquet behind it', await count('#rose .bq-past') === 0);
+ok(`cards and total do not mention ${PM}月`,
+   !mentionsMonth((await page.textContent('#deed-cards')) + (await page.textContent('#deed-total')), PM));
+const order = await page.evaluate(() => {
+  const seq = ['#rose', '#deed-cards', '#history-stats', '#cal'].map((s) => document.querySelector(`#view-history ${s}`));
+  const inOrder = seq.every(Boolean) && seq.slice(1).every((el, i) => !!(seq[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+  const bloom = document.querySelector('#view-history .bloom');
+  return { inOrder, bloomHasRose: !!bloom && bloom.contains(document.querySelector('#view-history #rose')) };
+});
+ok('order: bouquet, then cards, then stats, then the calendar', order.inOrder);
+ok('the first bloom holds the bouquet', order.bloomHasRose);
+
 // ════════════════════════════════════════════
 // C. 上個月（P）：花束的數字、圖例、選的那天
 // ════════════════════════════════════════════
 await page.click('#cal-prev');
 await page.waitForTimeout(400);
 ok(`label shows the previous month (${PM} 月)`, new RegExp(`年${PM}月$`).test(await monthLabel()));
-ok(`bouquet title reads ${PM} 月的花束`, norm(await page.textContent('#bq-title')) === norm(`${PM} 月的花束`));
 ok('P flowers: 3 chaplet, 1 rosary, 3 bible, 9 novena',
    await count(`${FLOWERS}.chaplet`) === 3 && await count(`${FLOWERS}.rosary`) === 1
    && await count(`${FLOWERS}.bible`) === 3 && await count(`${FLOWERS}.novena`) === 9);
-const legend = await page.textContent('#bq-legend');
-ok('legend lists 慈悲串經 3, 玫瑰經 1, 讀經 3, 九日敬禮 9, and 12 天',
-   ['慈悲串經 3', '玫瑰經 1', '讀經 3', '九日敬禮 9', '12 天'].every((s) => has(legend, s)));
-const legendOk = await page.evaluate(() => {
-  const keys = [...document.querySelectorAll('#bq-legend .bq-key')];
-  return keys.length > 0 && keys.every((k) => k.querySelector('img'));
-});
-ok('each legend count has a picture of its flower', legendOk);
+ok('there is no legend under the bouquet', await count('#bq-legend') === 0);
+ok(`calendar title reads ${PM} 月每天的花盆`, norm(await page.textContent('#cal-title')) === norm(`${PM} 月每天的花盆`));
+ok('this month total includes 12 天有善功', has(await page.textContent('#deed-total'), '12 天有善功'));
 const flowerHrefs = await page.evaluate((sel) => [...document.querySelectorAll(sel)].map((f) =>
   [...f.querySelectorAll('image')].map((i) => i.getAttribute('href') || i.getAttribute('xlink:href') || '')), FLOWERS);
 ok('every bouquet flower is a picture from images/flowers/',
@@ -279,31 +286,31 @@ ok('P19 says the day is empty', has(await deedText(), '這一天沒有紀錄。'
 ok('P19 has no big pot', await page.locator('#deed-day svg.deed-pot').count() === 0);
 
 // ════════════════════════════════════════════
-// G. 月份卡片：這個月 vs 上個月
+// G. 月份卡片與合計：只看上個月
 // ════════════════════════════════════════════
 ok('cards are in order chaplet, rosary, bible, novena',
    JSON.stringify(await cardKinds()) === JSON.stringify(['chaplet', 'rosary', 'bible', 'novena']));
 await page.waitForFunction(() => [...document.querySelectorAll('#deed-cards .deed-card img')]
   .every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 5000 }).catch(() => {});
 const cc = await cardInfo('chaplet');
-ok('chaplet card: 3 次, previous month 0 次', norm(cc.n) === norm('3 次') && norm(cc.prev) === norm(`${QM}月 0 次`));
+ok('chaplet card: 3 次', norm(cc.n) === norm('3 次'));
 const cr = await cardInfo('rosary');
-ok('rosary card: 1 次, previous month 0 次', norm(cr.n) === norm('1 次') && norm(cr.prev) === norm(`${QM}月 0 次`));
+ok('rosary card: 1 次', norm(cr.n) === norm('1 次'));
 const cb = await cardInfo('bible');
-ok('bible card: 3 次, days 2 天 and 今日福音 2 天, previous month 0 次',
-   norm(cb.n) === norm('3 次') && JSON.stringify(cb.sub.map(norm)) === JSON.stringify(['2 天', '今日福音 2 天'].map(norm))
-   && norm(cb.prev) === norm(`${QM}月 0 次`));
+ok('bible card: 3 次, days 2 天 and 今日福音 2 天',
+   norm(cb.n) === norm('3 次') && JSON.stringify(cb.sub.map(norm)) === JSON.stringify(['2 天', '今日福音 2 天'].map(norm)));
 const cn = await cardInfo('novena');
-ok('novena card: 9 天, named 煉靈 (the card title already says 九日敬禮), previous month 9 天',
-   norm(cn.n) === norm('9 天') && JSON.stringify(cn.sub.map(norm)) === JSON.stringify(['煉靈'].map(norm))
-   && norm(cn.prev) === norm(`${QM}月 9 天`));
+ok('novena card: 9 天, named 煉靈 (the card title already says 九日敬禮)',
+   norm(cn.n) === norm('9 天') && JSON.stringify(cn.sub.map(norm)) === JSON.stringify(['煉靈'].map(norm)));
 for (const kind of ['chaplet', 'rosary', 'bible', 'novena']) {
   const c = await cardInfo(kind);
   ok(`${kind} card picture is ${kind}-whole.webp and has loaded`, c.src.endsWith(`${kind}-whole.webp`) && c.loaded);
 }
+ok('no card shows a last-month comparison', await count('#deed-cards .deed-card-prev') === 0);
+ok('total has no last-month comparison', await count('#deed-total small') === 0);
+ok(`total does not mention ${QM}月`, !mentionsMonth(await page.textContent('#deed-total'), QM));
 ok(`total reads ${PM}月共開了 16 朵花`, norm(await page.textContent('#deed-total b')) === norm(`${PM}月共開了 16 朵花`));
 ok('total includes 12 天有善功', has(await page.textContent('#deed-total'), '12 天有善功'));
-ok(`total small reads ${QM}月 9 朵 · 9 天`, norm(await page.textContent('#deed-total small')) === norm(`${QM}月 9 朵 · 9 天`));
 
 // ════════════════════════════════════════════
 // H. 點花：讀經、九日敬禮
