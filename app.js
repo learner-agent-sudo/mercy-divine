@@ -1124,7 +1124,6 @@ function allDeeds() {
   return out.sort((a, b) => a.at - b.at);
 }
 const deedsIn = (all, y, m) => all.filter((x) => x.at.getFullYear() === y && x.at.getMonth() === m);
-const monthOf = (d) => d.getFullYear() * 12 + d.getMonth();
 
 // 連續天數：今天還沒做也不中斷，從昨天往回數
 function deedStreak(keys) {
@@ -1196,8 +1195,8 @@ function drawLeaf(g, pre, x, y, rot, s) {
   }));
 }
 
-// 圖例、清單用的小花
-function flowerIcon(kind, cls = 'bq-icon') {
+// 清單用的小花
+function flowerIcon(kind, cls = 'deed-ico') {
   const img = el('img', cls);
   img.src = flowerSrc(kind);
   img.alt = '';
@@ -1317,43 +1316,19 @@ function bouquetLayout(n) {
   return { cx: 200, cy, rx, ry, fr };
 }
 
-let bouquetFlowers = [];     // 目前畫出來的每一朵：位置與對應的那一次祈禱
-let bouquetPastCount = 0;    // 這個月的花束後面襯著幾束之前的花束
-
-const PAST_MAX = 2;          // 最多襯幾束之前的花束：左後、右後各一束（第三束會被擋住，標籤也容易看錯）
-const PAST_LOOK = 12;        // 往前最多看幾個月
-const PAST_FLOWERS = 60;     // 之前的花束每束最多畫幾朵，免得 SVG 太重
-// 之前的花束擺的位置（綁帶點）與大小：最近的在左後方、次近的在右後方
-const PAST_SLOTS = [
-  { tx: TIE.x - 105, ty: TIE.y - 40, s: 0.6 },
-  { tx: TIE.x + 105, ty: TIE.y - 40, s: 0.56 },
-];
-
-// 往前找最近、有善功的幾個月（最多看 12 個月）
-function pastMonthsBefore(all, y, m) {
-  const have = new Set(all.map((x) => monthOf(x.at)));
-  const out = [];
-  for (let k = 1; k <= PAST_LOOK && out.length < PAST_MAX; k++) {
-    const d = new Date(y, m - k, 1);
-    if (have.has(monthOf(d))) out.push(d);
-  }
-  return out;
-}
-
-const monthName = (d, y) => (d.getFullYear() === y ? `${d.getMonth() + 1}月` : `${d.getFullYear()}年${d.getMonth() + 1}月`);
+let bouquetFlowers = [];     // 目前畫出來的每一朵：位置與對應的那一件善功
 
 // 一個月的整束花（包裝紙、莖、葉、綁帶、花）。month 是這個月的善功，依時間先後。
-// past 為 true 是襯在後面的之前幾個月：花不開、不能點，只畫前 PAST_FLOWERS 朵。
-function bouquetGroup(y, m, month, pre, { past = false } = {}) {
+function bouquetGroup(y, m, month, pre) {
   const count = {};             // 每一種花各幾朵；nth 是這一朵是這個月的第幾朵
   const all = month.map((x) => ({ ...x, nth: (count[x.flower] = (count[x.flower] || 0) + 1) }));
   const days = new Set(all.map((x) => x.key));
-  const shown = past ? all.slice(0, PAST_FLOWERS) : all;
+  const shown = all;
   const N = shown.length;
   const L = bouquetLayout(N);
   const reach = N ? 1 : 0.6;
 
-  const g = svgEl('g', past ? { class: 'bq-past', 'data-y': y, 'data-m': m + 1 } : {});
+  const g = svgEl('g', { 'data-y': y, 'data-m': m + 1 });
 
   // 襯在後面的包裝紙，像扇子一樣張開
   const top = L.cy - L.ry - (N ? L.fr * 0.6 : 20);
@@ -1423,22 +1398,15 @@ function bouquetGroup(y, m, month, pre, { past = false } = {}) {
   // 花：上面的在後、下面的在前，才疊得像一束
   const flowers = svgEl('g');
   for (const f of [...list].sort((a, b) => a.y - b.y)) {
-    const outer = past
-      ? svgEl('g', { class: `bq-past-flower ${f.flower}`, transform: `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)})` })
-      : svgEl('g', {
-        class: `flower ${f.flower}`, transform: `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)})`,
-        'data-set': f.flower, 'data-kind': f.kind, 'data-nth': f.nth, 'data-day': f.at.getDate(), 'data-key': f.key,
-        style: `--i:${f.i}`,
-      });
-    const shape = flowerHead(f.flower, f.r, f.rot);
-    if (past) {
-      outer.appendChild(shape);                          // 之前的花不開花、沒有光圈，也不接受輕觸
-    } else {
-      const grow = svgEl('g', { class: 'grow' });        // 開花的動畫只動這一層
-      grow.appendChild(shape);
-      outer.appendChild(grow);
-      outer.appendChild(svgEl('circle', { class: 'halo', r: (f.r * 1.1).toFixed(1) }));
-    }
+    const outer = svgEl('g', {
+      class: `flower ${f.flower}`, transform: `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)})`,
+      'data-set': f.flower, 'data-kind': f.kind, 'data-nth': f.nth, 'data-day': f.at.getDate(), 'data-key': f.key,
+      style: `--i:${f.i}`,
+    });
+    const grow = svgEl('g', { class: 'grow' });          // 開花的動畫只動這一層
+    grow.appendChild(flowerHead(f.flower, f.r, f.rot));
+    outer.appendChild(grow);
+    outer.appendChild(svgEl('circle', { class: 'halo', r: (f.r * 1.1).toFixed(1) }));
     flowers.appendChild(outer);
   }
   g.appendChild(flowers);
@@ -1454,64 +1422,24 @@ function bouquetGroup(y, m, month, pre, { past = false } = {}) {
   };
 }
 
-// all 是全部的善功，month 是正在看的這個月的
-function renderBouquet(all, month) {
+// 這個月的花束（只畫這個月的；之前的月份用上面的箭頭去看）
+function renderBouquet(month) {
   const y = calMonth.getFullYear();
   const m = calMonth.getMonth();
   const pre = 'bq';
 
   const svg = svgEl('svg', { viewBox: '0 0 400 440', class: 'bouquet', role: 'img' });
   flowerDefs(svg, pre);
-
-  // 這個月的花束：花、圖例與標題都用它
   const cur = bouquetGroup(y, m, month, pre);
   bouquetFlowers = cur.flowers;
-  const N = bouquetFlowers.length;
-
-  // 之前幾個月的花束襯在後面：最遠的先畫，近的疊在前面
-  const pasts = pastMonthsBefore(all, y, m).map((d, i) => ({ d, slot: PAST_SLOTS[i] }));
-  bouquetPastCount = pasts.length;
-
-  svg.appendChild(svgEl('title')).textContent = `${y} 年 ${m + 1} 月的善功花束，共 ${N} 朵`
-    + (pasts.length ? `；後面是 ${pasts.map((p) => monthName(p.d, y)).join('、')}的花束` : '');
-
-  const pastTops = [];
-  for (const p of [...pasts].reverse()) {
-    const pg = bouquetGroup(p.d.getFullYear(), p.d.getMonth(), deedsIn(all, p.d.getFullYear(), p.d.getMonth()), pre, { past: true });
-    const { tx, ty, s } = p.slot;
-    pg.g.setAttribute('transform', `translate(${tx} ${ty}) scale(${s}) translate(${-TIE.x} ${-TIE.y})`);
-    svg.appendChild(pg.g);
-    pastTops.push(ty + s * (pg.top - TIE.y));
-  }
-  // 薄霧罩在之前的花束上，讓它們看起來比較遠；這個月的花束畫在霧的上面
-  if (pasts.length) svg.appendChild(svgEl('rect', { class: 'bq-mist', x: 0, y: 0, width: 400, height: 440 }));
+  svg.appendChild(svgEl('title')).textContent = `${y} 年 ${m + 1} 月的善功花束，共 ${bouquetFlowers.length} 朵`;
   svg.appendChild(cur.g);
 
-  // 之前幾個月的月份標籤：寫在綁帶下面，蓋在這個月的紙上也看得清楚
-  if (pasts.length) {
-    const tags = svgEl('g', { class: 'bq-past-tags' });
-    for (const p of pasts) {
-      const text = monthName(p.d, y);
-      const w = [...text].reduce((a, c) => a + (/[一-鿿]/.test(c) ? 16 : 9), 0) + 14;
-      const cy = p.slot.ty + 50;
-      tags.appendChild(svgEl('rect', {
-        class: 'bq-past-tag', x: p.slot.tx - w / 2, y: cy - 11, width: w, height: 22, rx: 11,
-      }));
-      const label = svgEl('text', {
-        class: 'bq-past-label', x: p.slot.tx, y: cy, 'text-anchor': 'middle', 'dominant-baseline': 'central',
-      });
-      label.textContent = text;
-      tags.appendChild(label);
-    }
-    svg.appendChild(tags);
-  }
-
-  // 畫布是照一整束滿月的花留的位置，裁到實際有東西的地方（之前的花束也算進去）
-  const vbTop = Math.max(0, Math.floor(Math.min(cur.top, ...pastTops) - 12));
+  // 畫布是照一整束滿月的花留的位置，裁到實際有東西的地方
+  const vbTop = Math.max(0, Math.floor(cur.top - 12));
   svg.setAttribute('viewBox', `0 ${vbTop} 400 ${440 - vbTop}`);
 
-  // 花很小，點不準是常態。輕觸時找離手指最近的那一朵，而不是非得點在花瓣上。
-  // 這個月沒有花在手指附近時，若點到後面的某一束，就換成那個月。
+  // 花很小，點不準是常態。輕觸時找離手指最近的那一朵，而不是非得點在花瓣上
   svg.addEventListener('click', (e) => {
     const ctm = svg.getScreenCTM();
     if (!ctm) return;
@@ -1523,47 +1451,17 @@ function renderBouquet(all, month) {
       if (d < bestD) { bestD = d; best = f; }
     }
     if (best && bestD <= Math.max(best.r * 1.35, 26)) { readFlower(best, m); return; }
-
-    // 前面這個月的紙包著的地方不算後面的花束
-    const onPaper = pt.y >= TIE.y - 30 && Math.abs(pt.x - TIE.x) <= 76;
-    const back = onPaper ? null : [...svg.querySelectorAll('.bq-past')].reverse().find((g) => {
-      const b = g.getBoundingClientRect();
-      return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
-    });
-    if (back) {
-      calMonth = new Date(Number(back.dataset.y), Number(back.dataset.m) - 1, 1);
-      renderMonth();
-      return;
-    }
     clearFlower();
   });
 
   const rose = $('#rose');
   rose.textContent = '';
   rose.appendChild(svg);
-  $('#bq-title').textContent = `${m + 1} 月的花束`;
-
-  // 花束下面的一行：每一種花各幾朵、共幾天（只算這個月）
-  const legend = $('#bq-legend');
-  legend.textContent = '';
-  for (const [kind, name] of flowerKinds()) {
-    const key = el('span', 'bq-key');
-    key.dataset.set = kind;
-    key.appendChild(flowerIcon(kind));
-    key.appendChild(document.createTextNode(`${name} `));
-    key.appendChild(el('b', null, String(cur.count[kind] || 0)));
-    legend.appendChild(key);
-  }
-  legend.appendChild(el('span', 'bq-days', `${cur.days.size} 天`));
-
   $('#rose-read').textContent = bouquetHint();
 }
 
-// 輕觸的提示；這個月沒有紀錄時，若後面有之前的花束，順便說一聲
-function bouquetHint() {
-  if (bouquetFlowers.length) return '輕觸一朵花，看是哪一天、做了什麼。';
-  return '這個月還沒有紀錄。' + (bouquetPastCount ? '後面是之前幾個月的花束。' : '');
-}
+// 輕觸的提示
+const bouquetHint = () => (bouquetFlowers.length ? '輕觸一朵花，看是哪一天、做了什麼。' : '這個月還沒有紀錄。');
 
 function clearFlower() {
   const svg = $('#rose .bouquet');
@@ -1626,7 +1524,7 @@ function renderHistory() {
   renderLog();
 }
 
-// 正在看的這個月：月曆的花盆、選的那一天、這個月的花束、和上個月比的小卡片
+// 正在看的這個月：花束、每一種花的小卡片、月曆的花盆、選的那一天。只算這個月，不和別的月份混在一起
 let monthDeeds = [];
 function renderMonth(all = allDeeds()) {
   const y = calMonth.getFullYear();
@@ -1639,10 +1537,11 @@ function renderMonth(all = allDeeds()) {
       : monthDeeds.length ? monthDeeds[monthDeeds.length - 1].key : null;
   }
   $('#cal-label').textContent = `${y} 年 ${m + 1} 月`;
+  $('#cal-title').textContent = `${m + 1} 月每天的花盆`;
+  renderBouquet(monthDeeds);
+  renderDeedCards();
   renderDeedCalendar();
   renderDeedDay();
-  renderBouquet(all, monthDeeds);
-  renderDeedCards(all);
 }
 
 // 換到某一天：月曆標出來，下面列出那天的善功。fromCal 是點月曆來的：花束回到原樣
@@ -1775,43 +1674,39 @@ function renderDeedDay() {
   box.append(ul);
 }
 
-// 這個月的四張小卡片：每一種花幾朵、上個月幾朵；最下面是這個月一共開了幾朵
-function renderDeedCards(all) {
+// 這個月的四張小卡片：每一種花幾朵；最下面是這個月一共開了幾朵、有幾天
+function renderDeedCards() {
   const y = calMonth.getFullYear();
   const m = calMonth.getMonth();
-  const prev = new Date(y, m - 1, 1);
-  const before = deedsIn(all, prev.getFullYear(), prev.getMonth());
-  const of = (list, kind) => list.filter((x) => x.flower === kind);
+  const of = (kind) => monthDeeds.filter((x) => x.flower === kind);
   const days = (list) => new Set(list.map((x) => x.key)).size;
   const ym = `${y}-${pad(m + 1)}-`;
   const gospel = (typeof bibleGospelDays === 'function' ? bibleGospelDays() : []).filter((k) => k.startsWith(ym)).length;
   const box = $('#deed-cards');
   box.textContent = '';
   for (const [kind, name] of flowerKinds()) {
-    const mine = of(monthDeeds, kind);
-    const unit = kind === 'novena' ? '天' : '次';
+    const mine = of(kind);
     const card = el('div', 'deed-card');
     card.dataset.kind = kind;
     const img = el('img', 'deed-card-img');
     img.src = flowerSrc(kind, true);
     img.alt = '';
     const text = el('div', 'deed-card-text');
-    text.append(el('b', 'deed-card-name', name), el('span', 'deed-card-n', `${mine.length} ${unit}`));
+    text.append(el('b', 'deed-card-name', name), el('span', 'deed-card-n', `${mine.length} ${kind === 'novena' ? '天' : '次'}`));
+    // 卡片的標題已經是九日敬禮，只寫是哪一個
     const sub = kind === 'bible' && mine.length ? [`${days(mine)} 天`, ...(gospel ? [`今日福音 ${gospel} 天`] : [])]
-      : kind === 'novena' ? [...new Set(mine.map((x) => x.nov.name.replace(/九日敬禮$/, '') || x.nov.name))] : [];   // 卡片的標題已經是九日敬禮，只寫是哪一個
+      : kind === 'novena' ? [...new Set(mine.map((x) => x.nov.name.replace(/九日敬禮$/, '') || x.nov.name))] : [];
     if (sub.length) {
       const small = el('small', 'deed-card-sub');
       for (const t of sub) small.append(el('span', null, t));
       text.append(small);
     }
-    text.append(el('span', 'deed-card-prev', `${prev.getMonth() + 1}月 ${of(before, kind).length} ${unit}`));
     card.append(img, text);
     box.append(card);
   }
   const total = $('#deed-total');
   total.textContent = '';
   total.append(el('b', null, `${m + 1}月共開了 ${monthDeeds.length} 朵花`), document.createTextNode(` · ${days(monthDeeds)} 天有善功`));
-  total.append(el('small', null, `${prev.getMonth() + 1}月 ${before.length} 朵 · ${days(before)} 天`));
 }
 
 // 一列紀錄。補記的沒有實際用時，改標示來源。

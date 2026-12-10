@@ -265,34 +265,33 @@
       <span class="bar-spacer"></span>
     </header>
 
-    <div class="stats" id="history-stats"></div>
-
-    <!-- 這個月：每一種花幾朵、月曆（每天一個花盆）、選的那一天 -->
+    <!-- 最上面是這個月的花束（一件善功一朵），換月份的箭頭也在這裡 -->
     <div class="bloom">
       <div class="cal-head">
         <button type="button" id="cal-prev" class="icon-btn" aria-label="上個月">‹</button>
         <h2 id="cal-label"></h2>
         <button type="button" id="cal-next" class="icon-btn" aria-label="下個月">›</button>
       </div>
-      <p class="bq-legend" id="bq-legend"></p>
-
-      <div class="cal" id="cal">
-        <div class="cal-dow" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
-        <div class="cal-grid" id="cal-grid"></div>
-      </div>
-
-      <div class="deed-day" id="deed-day" aria-live="polite"></div>
-    </div>
-
-    <!-- 這個月的花束：一件善功一朵，前兩個月的襯在後面 -->
-    <div class="bloom bloom-bouquet">
-      <h2 class="bq-title" id="bq-title"></h2>
       <figure class="rose" id="rose" aria-label="這個月的善功花束"></figure>
       <p class="rose-read" id="rose-read" aria-live="polite"></p>
     </div>
 
+    <!-- 這個月每一種花幾朵，和這個月一共幾朵、幾天 -->
     <div class="deed-cards" id="deed-cards"></div>
     <p class="deed-total" id="deed-total"></p>
+
+    <!-- 從開始到現在：連續天數、善功天數、累計善功 -->
+    <div class="stats" id="history-stats"></div>
+
+    <!-- 每天一個花盆：月曆與選的那一天 -->
+    <div class="bloom">
+      <h2 class="cal-title" id="cal-title"></h2>
+      <div class="cal" id="cal">
+        <div class="cal-dow" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+      <div class="deed-day" id="deed-day" aria-live="polite"></div>
+    </div>
 
     <h2 class="section-title">祈禱紀錄</h2>
     <ul class="log" id="log"></ul>

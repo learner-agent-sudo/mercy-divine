@@ -417,27 +417,11 @@ img { max-width: 100%; height: auto; display: block; }
 .flower .halo { fill: none; stroke: var(--gold); stroke-width: 2.4; opacity: 0; }
 /* 看某一天時，整束蓋一層薄紗，那天的幾朵浮在上面 */
 .bq-veil { fill: var(--surface); opacity: .62; pointer-events: none; }
-/* 之前幾個月的花束襯在後面：罩一層薄霧，看起來比較遠；名字寫在綁帶下面 */
-.bq-mist { fill: var(--surface); opacity: .42; pointer-events: none; }
-.bq-past-tag { fill: var(--surface); stroke: var(--line); stroke-width: 1; opacity: .92; pointer-events: none; }
-.bq-past-label { fill: var(--muted); font-size: 15px; pointer-events: none; }
 .bq-lifted { pointer-events: none; }
 .bq-lifted .halo { opacity: 1; }
 
-/* 月份下面一排：每一種花幾朵，最後是有善功的天數 */
-.bq-legend {
-  display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .35rem;
-  font-size: .8rem; color: var(--muted); margin: .1rem 0 .8rem; letter-spacing: .02em;
-}
-.bq-key {
-  display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .55rem .15rem .25rem;
-  background: var(--sunken); border: 1px solid var(--line); border-radius: 999px; white-space: nowrap;
-}
-.bq-key b { color: var(--fg); font-size: .9rem; font-weight: 600; }
-.bq-icon { width: 1.45rem; height: 1.45rem; flex: none; object-fit: contain; }
-.bq-days { padding: 0 .3rem; }
-.bloom-bouquet { padding-top: .7rem; }
-.bq-title { margin: 0 0 .2rem; text-align: center; font-size: .95rem; letter-spacing: .1em; font-weight: 600; }
+/* 下面那張卡片的標題：幾月每天的花盆 */
+.cal-title { margin: .1rem 0 .6rem; text-align: center; font-size: .95rem; letter-spacing: .1em; font-weight: 600; }
 
 .rose-read {
   text-align: center; color: var(--muted); font-size: .85rem;
