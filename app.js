@@ -2056,11 +2056,13 @@ async function buildBackup() {
   const bible = typeof bibleExport === 'function' ? bibleExport() : null;   // 讀經進度，沒有就是 null
   const confession = typeof confessionExport === 'function' ? confessionExport() : null;   // 告解日期，沒有就是 null
   const novena = typeof novenaExport === 'function' ? novenaExport() : null;   // 九日敬禮，沒有就是 null
-  if (!records.length && !hasPictures && !bible && !confession && !novena) return null;
+  const resources = typeof resourcesExport === 'function' ? resourcesExport() : null;   // 自己加的參考連結，沒有就是 null
+  if (!records.length && !hasPictures && !bible && !confession && !novena && !resources) return null;
   const payload = { app: 'mercy-divine', version: 7, exportedAt: new Date().toISOString(), records };
   if (bible) payload.bible = bible;
   if (confession) payload.confession = confession;
   if (novena) payload.novena = novena;
+  if (resources) payload.resources = resources;
 
   // 自訂聖像一併帶走（每一組的都帶），換手機或清除資料後可完整還原
   const pictures = {};
@@ -2079,7 +2081,7 @@ async function buildBackup() {
   if (Object.keys(settings.pins || {}).length) payload.picturePins = settings.pins;
 
   const shots = Object.keys(payload.pictures || {}).length;
-  const detail = `${records.length} 筆紀錄${shots ? ` 與 ${shots} 張聖像` : ''}${bible ? '、讀經進度' : ''}${confession ? '、告解日期' : ''}${novena ? '、九日敬禮' : ''}`;
+  const detail = `${records.length} 筆紀錄${shots ? ` 與 ${shots} 張聖像` : ''}${bible ? '、讀經進度' : ''}${confession ? '、告解日期' : ''}${novena ? '、九日敬禮' : ''}${resources ? '、參考連結' : ''}`;
   return { json: JSON.stringify(payload, null, 2), detail };
 }
 
@@ -2157,7 +2159,8 @@ function hasBackupData() {
   if (records.length || Object.keys(settings.pictures || {}).length || (settings.groups || []).length) return true;
   return !!((typeof bibleExport === 'function' && bibleExport())
     || (typeof confessionExport === 'function' && confessionExport())
-    || (typeof novenaExport === 'function' && novenaExport()));
+    || (typeof novenaExport === 'function' && novenaExport())
+    || (typeof resourcesExport === 'function' && resourcesExport()));
 }
 
 // 設定頁的「上次備份」與分享鈕，首頁的提醒，都在這裡更新
@@ -2301,13 +2304,18 @@ function importRecords(file) {
     let nov = { done: 0, runs: 0 };
     if (parsed && parsed.novena && typeof novenaImport === 'function') nov = novenaImport(parsed.novena);
 
+    // 自己加的參考連結（只存網址，逐筆檢查在 resources.js 裡；匯入時不會連上那些網站）
+    let res = { links: 0 };
+    if (parsed && parsed.resources && typeof resourcesImport === 'function') res = resourcesImport(parsed.resources);
+
     renderHome();
     renderHistory();
     renderBackupState();
     const parts = [added ? `${added} 筆紀錄` : '', shots ? `${shots} 張聖像` : '',
                    read.verses ? `讀經 ${read.verses} 節` : read.logs ? '讀經紀錄' : read.days ? '每日福音' : '',
                    conf.dates ? `告解 ${conf.dates} 筆` : '',
-                   nov.done + nov.runs ? `九日敬禮 ${nov.done + nov.runs} 筆` : ''].filter(Boolean);
+                   nov.done + nov.runs ? `九日敬禮 ${nov.done + nov.runs} 筆` : '',
+                   res.links ? `參考連結 ${res.links} 個` : ''].filter(Boolean);
     toast(parts.length ? `已匯入 ${parts.join('、')}` : '沒有新的內容可匯入');
   };
   reader.onerror = () => toast('無法讀取檔案');

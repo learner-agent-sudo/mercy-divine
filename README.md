@@ -168,6 +168,25 @@ in [`bible/`](bible/) (see its README for the source and licence), parsed in the
 Without the event table the books and progress still work, and without the people file
 there is simply no 人物 tab.
 
+### 資源 (reference links)
+
+The last tab of 讀經 is a small library of links to other websites — commentaries, notes, the
+daily readings — opened in the browser (they need internet). **Only the link is kept**: the
+site's name, its address and a line of our own describing it. Nothing from the sites is copied,
+stored, downloaded or shown inside the app, so their copyright stays with them and there is
+nothing to license; the app does not even load their icons, so listing the links, opening a
+chapter or importing a backup never connects to those sites.
+
+- Built-in links are in [`data/resources.json`](data/resources.json): the 瑪竇福音 聖經評論 on
+  bibleclaret.com; for 馬爾谷、路加、若望 and 宗徒大事錄 a search of that site for the book's
+  commentary (until their own pages are added); and the US bishops' daily readings (English),
+  with a link to the same day from the 今日福音 page — handy for checking the day's Gospel.
+- A link tied to a book is listed again under **參考資料** at the end of each chapter of that book
+  and on its book page, and on 今日福音 when that day's Gospel is from that book.
+- **加入一個連結** adds your own: paste the address, optionally a name, the book whose chapters it
+  should follow, and a note. Only `http` and `https` addresses are accepted. Your links are kept
+  on the phone (`mercy.resources.v1`) and are part of the backup; **刪除** removes one.
+
 ## 修和聖事 (confession)
 
 Another card on the home screen, separate from the prayers and the Bible: the sacrament of
@@ -368,7 +387,7 @@ serving the old cached copy. The app shows a 已有新版本 banner when an upda
 ## Backups
 
 A backup holds every record, your custom pictures, your Bible reading progress, your confession
-dates and your novena progress. 設定 → 備份:
+dates, your novena progress and the reference links you added. 設定 → 備份:
 
 - **備份到雲端或傳給自己** opens the phone's share sheet, so the file can go straight to Google
   Drive, or to yourself by email or WhatsApp. Chrome on Android will not share `.json` files, so
@@ -498,6 +517,7 @@ Five suites cover the things that would hurt most if they broke:
 | `novena` | the home card, the list and the nine days, the texts verbatim, marking and undoing a day, the gap notice, the intention kept and copied into the finished record, restart, the back button layer by layer, bad storage |
 | `confession` | the home card and its lines, the six steps in order, the three tabs, the 省察 forms, sections and ticks (with counts, kept through a reload), the rite with its gold-bordered words and 我的省察, the 痛悔經 choice, recording and removing a day, the wording of "how long ago", the back button |
 | `daily-tick` | 今日福音's 讀完了 is a tick per day (unticked by default even when the verses were read, undo keeps verses read before), the week strip, the ticks through a reload and a backup, the liturgical day under the date, the pictures on the home cards and the 修和聖事 page |
+| `resources` | the 資源 library (built-in groups, links that open outside the app without a referrer), adding your own (missing https, duplicates and non-web addresses refused, the name falls back to the site), 參考資料 at the end of a chapter and on 今日福音 with that day's readings, deleting, the backup round trip, and that nothing ever connects to those sites |
 
 The suites drive a real browser at phone size and fail on any console error.
 
@@ -507,6 +527,7 @@ The suites drive a real browser at phone size and fail on any console error.
 index.html              app shell — every screen
 app.js                  logic: prayer flow, records, calendar, settings
 bible.js                Bible reading: books, chapters, events, progress, 今日福音, the window
+resources.js            the 資源 library of reference links, and 參考資料 under chapters and 今日福音
 lectionary.js           the liturgical calendar and the Gospel of every day
 confession.js           修和聖事: the steps, the rite, the date of the last confession
 novena.js              九日敬禮: the novenas, day by day, the finished runs
@@ -520,6 +541,7 @@ data/gospel-events.json the Gospel events in order, with where each is told
 data/people.json        who said what: people, their stages and sayings, with the passages
 data/confession.json    修和聖事: the steps, the rite, the prayers of contrition
 data/novenas.json       九日敬禮: the novenas, nine days each, with their opening and closing prayers
+data/resources.json     讀經 → 資源: the built-in reference links (addresses only, no content)
 bible/                  the Bible text (思高) and its source notice
 images/                 the pictures
 icons/                  app icon

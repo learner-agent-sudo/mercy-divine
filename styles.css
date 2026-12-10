@@ -1406,3 +1406,39 @@ mark { background: color-mix(in srgb, var(--gold) 38%, transparent); color: inhe
   .v { transition: none; }
   * { transition: none !important; }
 }
+
+/* ── 參考資料（resources.js）：外部網站的連結 ─────────────── */
+/* 一個連結一列：名稱、網站（小字）、說明；右邊一個 ↗ 表示會離開 app、在瀏覽器打開 */
+.res-link {
+  display: flex; align-items: center; gap: .7rem; padding: .7rem .2rem; min-height: 3rem;
+  color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--line);
+  -webkit-tap-highlight-color: transparent;
+}
+.res-link:active { background: color-mix(in srgb, var(--gold) 8%, transparent); }
+.res-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.res-title { font-size: .98rem; line-height: 1.5; overflow-wrap: anywhere; }
+.res-site { font-size: .78rem; color: var(--muted); letter-spacing: .03em; overflow-wrap: anywhere; }
+.res-mine { color: var(--gold); }
+.res-note { font-size: .84rem; line-height: 1.65; color: var(--muted); overflow-wrap: anywhere; }
+.res-books { font-size: .78rem; color: var(--gold); overflow-wrap: anywhere; }
+.res-out { flex: none; font-size: 1.05rem; color: var(--gold); }
+.res-intro { margin: 0 0 .9rem; }
+.res-group { margin: 0 0 1.4rem; }
+.res-group-h, .res-ctx-h { margin: 0 0 .2rem; font-size: .8rem; letter-spacing: .14em; color: var(--muted); font-weight: 600; }
+.res-mine-row { display: flex; align-items: center; gap: .3rem; }
+.res-mine-row .res-link { flex: 1; min-width: 0; }
+.res-del { flex: none; min-height: 2.75rem; padding: 0 .6rem; font-size: .85rem; }
+/* 加入一個連結 */
+.res-add { margin-top: .9rem; background: var(--sunken); border-radius: var(--radius); padding: 0 .9rem; }
+.res-add > summary { cursor: pointer; min-height: 2.9rem; display: flex; align-items: center; font-size: .92rem; color: var(--fg); }
+.res-form { display: flex; flex-direction: column; gap: .6rem; padding: .2rem 0 1rem; }
+.res-field { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.res-k { font-size: .8rem; color: var(--muted); }
+.res-field input, .res-field select {
+  font: inherit; font-size: 1rem; color: var(--fg); background: var(--surface); width: 100%; min-width: 0;
+  border: 1px solid var(--line); border-radius: .6rem; padding: .55rem .65rem; min-height: 2.75rem;
+}
+.res-err { margin: 0; font-size: .85rem; color: var(--accent); }
+/* 章末、今日福音下面的「參考資料」 */
+.res-ctx { margin-top: 1.4rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+.res-ctx-note { margin: .5rem 0 0; }

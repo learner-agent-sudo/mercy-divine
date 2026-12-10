@@ -11,7 +11,7 @@ const LOG_MAX = 3000;
 const IDS = BIBLE_BOOKS.map((b) => b.id);
 const ABBR = Object.fromEntries(BIBLE_BOOKS.map((b) => [b.id, b.abbr]));
 const SHORT = { mat: '瑪竇', mrk: '馬爾谷', luk: '路加', jhn: '若望', act: '宗徒大事錄' };
-const TABS = [['books', '書卷'], ['events', '事件'], ['themes', '主題'], ['people', '人物'], ['log', '紀錄']];
+const TABS = [['books', '書卷'], ['events', '事件'], ['themes', '主題'], ['people', '人物'], ['log', '紀錄'], ['res', '資源']];
 const LONG_PASSAGE = 5;       // 一段話超過這麼多節，先只放金句，其餘按了才展開
 const KEY_RE = /^\d{1,3}:\d{1,3}$/;
 const ID_RE = /^[\w-]{1,60}$/;
@@ -679,7 +679,7 @@ function paintHub(host) {
   const panel = el('div', 'bible-panel');
   panel.id = 'bible-panel';
   host.append(panel);
-  ({ books: paintBooksTab, events: paintEventsTab, themes: paintThemesTab, people: paintPeopleTab, log: paintLogTab })[tab](panel);
+  ({ books: paintBooksTab, events: paintEventsTab, themes: paintThemesTab, people: paintPeopleTab, log: paintLogTab, res: paintResources })[tab](panel);
   host.append(footer());
 }
 
@@ -797,7 +797,7 @@ function summary(tab) {
 }
 
 // 沒有人物資料就沒有「人物」這一頁
-const tabsOf = () => TABS.filter(([id]) => id !== 'people' || data.people);
+const tabsOf = () => TABS.filter(([id]) => (id !== 'people' || data.people) && (id !== 'res' || typeof paintResources === 'function'));
 
 function tabsRow(tab) {
   const row = el('div', 'bible-tabs');
@@ -1250,6 +1250,8 @@ function paintBook(host, st) {
     grid.append(b);
   }
   host.append(grid);
+  const res = typeof resourceLinksEl === 'function' ? resourceLinksEl(book.id) : null;
+  if (res) host.append(res);
 }
 
 /* ── 章：經文、對照、讀完了 ───────────────────────── */
@@ -1369,6 +1371,9 @@ function paintChapter(host, st) {
   next.disabled = c >= book.nch;
   pager.append(prev, next);
   host.append(pager);
+  // 參考資料：這一卷的評論等外部連結（resources.js）
+  const res = typeof resourceLinksEl === 'function' ? resourceLinksEl(book.id) : null;
+  if (res) host.append(res);
 
   if (typeof st.y === 'number') return;             // 從上一層退回來：位置由 paint 還原
   const target = st.v != null ? verses.get(`${c}:${st.v}`) : null;
@@ -1678,6 +1683,9 @@ function paintToday(host, st) {
   const [c0, v0] = acc.ranges[0].from.split(':');
   rel.append(btn(`在${book.title}第${cnNum(+c0)}章裡讀前後文 ›`, 'btn btn-block bible-day-ctx',
     () => nav({ screen: 'chapter', book: book.id, c: +c0, v: +v0 })));
+  // 參考資料：這一卷的評論，以及按日期的每日讀經（可以對照這一天的福音）
+  const res = typeof resourceLinksEl === 'function' ? resourceLinksEl(book.id, key) : null;
+  if (res) rel.append(res);
   host.append(rel);
   readMarks(text, book);
   selectable(host, book);

@@ -1,5 +1,5 @@
 /* 離線快取。修改經文、圖片或程式後，請把 VERSION 加一，手機才會取得新版本。 */
-const VERSION = 'v45';
+const VERSION = 'v46';
 const CACHE = `mercy-divine-${VERSION}`;
 
 const CORE = [
@@ -12,6 +12,7 @@ const CORE = [
   './bible.js',
   './confession.js',
   './novena.js',
+  './resources.js',
   './manifest.webmanifest',
   './data/sets.json',
   './data/prayers.json',
@@ -21,6 +22,7 @@ const CORE = [
   './data/people.json',
   './data/confession.json',
   './data/novenas.json',
+  './data/resources.json',
   './images/novena-souls.svg',
   './images/novena-spirit.svg',
   './images/novena-immaculate.svg',

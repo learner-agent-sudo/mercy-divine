@@ -33,6 +33,7 @@ const people = existsSync('data/people.json') ? JSON.parse(read('data/people.jso
 const confession = existsSync('data/confession.json') ? JSON.parse(read('data/confession.json')) : null;
 // 九日敬禮同樣嵌入（沒有檔案也無妨，那一頁會顯示無法載入）
 const novenas = existsSync('data/novenas.json') ? JSON.parse(read('data/novenas.json')) : null;
+const resources = existsSync('data/resources.json') ? JSON.parse(read('data/resources.json')) : null;
 // 九日敬禮的聖像也改為內嵌；檔案不在就拿掉，那一頁照樣顯示，只是沒有圖
 for (const n of (novenas && novenas.novenas) || []) {
   if (!n.picture || !n.picture.file) continue;
@@ -41,7 +42,7 @@ for (const n of (novenas && novenas.novenas) || []) {
 
 const html = read('index.html');
 const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1]
-  .replace(/<script src="(?:bible-parse|app|lectionary|bible|confession|novena)\.js"><\/script>\s*/g, '')
+  .replace(/<script src="(?:bible-parse|app|lectionary|bible|confession|novena|resources)\.js"><\/script>\s*/g, '')
   .replace(/<link rel="stylesheet"[^>]*>/, '')
   .trim();
 const title = html.match(/<title>([^<]*)<\/title>/)[1];
@@ -59,7 +60,7 @@ ${body}
 <script type="application/json" id="data-sets">${json(sets)}</script>
 <script type="application/json" id="data-images">${json(images)}</script>
 <script type="application/json" id="data-bible">${json(bible)}</script>
-${events ? `<script type="application/json" id="data-events">${json(events)}</script>\n` : ''}${people ? `<script type="application/json" id="data-people">${json(people)}</script>\n` : ''}${confession ? `<script type="application/json" id="data-confession">${json(confession)}</script>\n` : ''}${novenas ? `<script type="application/json" id="data-novenas">${json(novenas)}</script>\n` : ''}<script>
+${events ? `<script type="application/json" id="data-events">${json(events)}</script>\n` : ''}${people ? `<script type="application/json" id="data-people">${json(people)}</script>\n` : ''}${confession ? `<script type="application/json" id="data-confession">${json(confession)}</script>\n` : ''}${novenas ? `<script type="application/json" id="data-novenas">${json(novenas)}</script>\n` : ''}${resources ? `<script type="application/json" id="data-resources">${json(resources)}</script>\n` : ''}<script>
 ${read('app.js')}
 </script>
 <script>
@@ -76,6 +77,9 @@ ${read('confession.js')}
 </script>
 <script>
 ${read('novena.js')}
+</script>
+<script>
+${read('resources.js')}
 </script>
 `;
 

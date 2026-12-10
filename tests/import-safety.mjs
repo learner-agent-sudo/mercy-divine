@@ -65,6 +65,39 @@ await page.click('[data-go="history"]');
 ok('history still renders', await page.locator('#log li').count() >= 1);
 ok('no Invalid Date leaks into the log', !(await page.textContent('#log')).includes('NaN'));
 
+// 參考連結：備份裡的網址只存起來，匯入與顯示都不連上那些網站；不是 http(s) 的一律不收
+await page.goBack();
+await page.waitForSelector('#view-home.active');
+await page.click('[data-go="settings"]');
+const links = write('links.json', {
+  app: 'mercy-divine', version: 7, records: [],
+  resources: { links: [
+    { title: '好的連結', url: 'https://198.51.100.9/commentary', book: 'mat' },
+    { title: 'js', url: 'javascript:alert(1)' },
+    { title: 'data', url: 'data:text/html,<script>alert(1)</script>' },
+    { title: 'x'.repeat(500), url: 'http://198.51.100.10/long', book: '../../etc' },
+    'junk', null,
+  ] },
+});
+await page.setInputFiles('#import-file', links);
+await page.waitForTimeout(900);
+const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('mercy.resources.v1') || '{"links":[]}').links);
+ok('only the two http(s) links are kept', kept.length === 2 && kept.every((l) => /^https?:\/\//.test(l.url)));
+ok('an overlong title is cut and an unknown book is dropped', kept[1] && kept[1].title.length === 80 && kept[1].book === '');
+// 打開資源分頁與瑪竇福音的一章：連結畫出來了，但沒有任何對外的連線
+await page.click('#view-settings [data-go="home"]');
+await page.click('#bible-open');
+await page.waitForSelector('.bible-tab');
+await page.click('.bible-tab[data-tab="res"]');
+await page.waitForSelector('.res-mine-group .res-link');
+ok('the imported links are listed', (await page.locator('.res-mine-group .res-link').count()) === 2);
+await page.click('.bible-tab[data-tab="books"]');
+await page.click('.bible-book[data-book="mat"]');
+await page.click('.ch-btn[data-c="1"]');
+await page.waitForSelector('.res-ctx');
+ok('and the Matthew one shows at the end of a chapter', (await page.locator('.res-ctx a[href="https://198.51.100.9/commentary"]').count()) === 1);
+ok('still no request made to any remote host', outbound.length === 0);
+
 console.log(errors.length ? 'ERRORS: ' + errors.join('; ') : 'no console errors');
 await browser.close();
 process.exit(failures || errors.length ? 1 : 0);

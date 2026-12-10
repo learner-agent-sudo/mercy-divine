@@ -97,7 +97,7 @@ ok('five books are listed', books.length === 5);
 ok('named the 思高 way', books.join('、') === '瑪竇福音、馬爾谷福音、路加福音、若望福音、宗徒大事錄');
 ok('with the overall progress and a 繼續讀 button', /已讀 0／4,780 節（0%）/.test(await page.textContent('.bible-sum-line'))
    && (await page.textContent('#bible-hub-continue')) === '繼續讀');
-ok('the tabs are there, 人物 between 主題 and 紀錄', (await page.locator('.bible-tab').allTextContents()).join('') === (hasPeople ? '書卷事件主題人物紀錄' : '書卷事件主題紀錄'));
+ok('the tabs are there, 人物 between 主題 and 紀錄, 資源 last', (await page.locator('.bible-tab').allTextContents()).join('') === (hasPeople ? '書卷事件主題人物紀錄資源' : '書卷事件主題紀錄資源'));
 ok('and they fit in one row', await page.evaluate(() => {
   const t = [...document.querySelectorAll('.bible-tab')].map((b) => b.getBoundingClientRect());
   return t.every((r) => r.top === t[0].top && r.right <= innerWidth);
@@ -816,7 +816,7 @@ for (const [what, route] of [['missing', (r) => r.fulfill({ status: 404, body: '
   await bare.page.waitForFunction(() => /節/.test(document.querySelector('#bible-home-line').textContent));
   await bare.page.click('#bible-open');
   await bare.page.waitForSelector('.bible-book');
-  ok(`without people (${what}): no 人物 tab, the rest is as before`, (await bare.page.locator('.bible-tab').allTextContents()).join('') === '書卷事件主題紀錄'
+  ok(`without people (${what}): no 人物 tab, the rest is as before`, (await bare.page.locator('.bible-tab').allTextContents()).join('') === '書卷事件主題紀錄資源'
      && (await bare.page.locator('.bible-book').count()) === 5);
   // 上次停在「人物」分頁的人，打開時回到書卷
   await bare.page.evaluate(() => { const st = JSON.parse(localStorage.getItem('mercy.settings.v1') || '{}'); st.bibleTab = 'people'; localStorage.setItem('mercy.settings.v1', JSON.stringify(st)); });

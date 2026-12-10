@@ -1,0 +1,281 @@
+/* 參考資料：讀經用的外部網站連結（聖經評論、每日讀經等）。
+   內建的在 data/resources.json；自己加的存在 mercy.resources.v1，放進備份。
+   只存名稱、網址和一句說明，不抓、不存網站的內容：內容的版權屬於各網站，按了才用瀏覽器打開。
+   畫面上也不載入網站的任何東西（沒有小圖示、沒有預覽），所以顯示清單或匯入備份都不會連上網。
+   讀經的「資源」分頁、章末與今日福音的「參考資料」由 bible.js 呼叫這裡畫出。
+   整份包在函式裡，只把用得到的幾個名稱放到全域。 */
+(() => {
+'use strict';
+
+const K_RES = 'mercy.resources.v1';
+const BOOKS = [['mat', '瑪竇福音'], ['mrk', '馬爾谷福音'], ['luk', '路加福音'], ['jhn', '若望福音'], ['act', '宗徒大事錄']];
+const BOOK_NAME = Object.fromEntries(BOOKS);
+const MAX_MINE = 200;          // 自己加的最多幾個
+const MAX_URL = 1000;
+const ID_RE = /^[\w-]{1,40}$/;
+
+/* ── 小工具 ───────────────────────────────────────── */
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+function btn(text, cls, fn) {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  if (fn) b.addEventListener('click', fn);
+  return b;
+}
+// 只收 http、https 的網址（javascript:、data: 之類一律不要）；沒寫開頭的當作 https://
+function cleanUrl(raw) {
+  let s = str(raw, MAX_URL);
+  if (!s) return null;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = `https://${s}`;
+  let u;
+  try { u = new URL(s); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  if (!u.hostname || !u.hostname.includes('.')) return null;
+  return u.href.length <= MAX_URL ? u.href : null;
+}
+const siteOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const mmddyy = (key) => { const [y, m, d] = key.split('-'); return `${m}${d}${y.slice(2)}`; };
+
+/* ── 內建的（data/resources.json）──────────────────── */
+let data = null;
+let loadPromise = null;
+function build(raw) {
+  const groups = (Array.isArray(raw && raw.groups) ? raw.groups : [])
+    .filter((g) => g && ID_RE.test(g.id) && typeof g.title === 'string').map((g) => ({ id: g.id, title: str(g.title, 40) }));
+  const links = (Array.isArray(raw && raw.links) ? raw.links : []).map((l) => {
+    if (!l || !ID_RE.test(l.id)) return null;
+    const url = cleanUrl(l.url);
+    if (!url) return null;
+    const tpl = (t, mark) => (typeof t === 'string' && t.includes(mark) && cleanUrl(t.replace(mark, 'x')) ? t : null);
+    return {
+      id: l.id, group: str(l.group, 40), title: str(l.title, 80), url, site: siteOf(url), note: str(l.note, 200),
+      books: (Array.isArray(l.books) ? l.books : []).filter((b) => BOOK_NAME[b]),
+      search: tpl(l.search, '{q}'), query: str(l.query, 40), daily: tpl(l.daily, '{mmddyy}'),
+    };
+  }).filter(Boolean);
+  data = { groups, links };
+  return data;
+}
+async function fetchData() {
+  let packed = null;
+  try { packed = inlineJSON('data-resources'); } catch { packed = null; }   // 單檔預覽版嵌在頁面裡
+  if (packed) return packed;
+  const r = await fetch('data/resources.json');
+  if (!r.ok) throw new Error('data/resources.json');
+  return r.json();
+}
+function load() {
+  if (!loadPromise) loadPromise = fetchData().then(build).catch((e) => { loadPromise = null; throw e; });
+  return loadPromise;
+}
+
+/* ── 自己加的（mercy.resources.v1）───────────────────── */
+function cleanMine(r) {
+  if (!r || typeof r !== 'object') return null;
+  const url = cleanUrl(r.url);
+  if (!url) return null;
+  const at = typeof r.at === 'string' && !Number.isNaN(Date.parse(r.at)) ? new Date(Date.parse(r.at)).toISOString() : new Date(0).toISOString();
+  return {
+    id: typeof r.id === 'string' && ID_RE.test(r.id) ? r.id : `m${Date.parse(at).toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    title: str(r.title, 80) || siteOf(url), url, book: BOOK_NAME[r.book] ? r.book : '', note: str(r.note, 200), at,
+  };
+}
+function readMine() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(K_RES) || 'null'); } catch { raw = null; }
+  const list = Array.isArray(raw && raw.links) ? raw.links : [];
+  const seen = new Set();
+  const out = [];
+  for (const r of list.slice(0, MAX_MINE)) {
+    const c = cleanMine(r);
+    if (!c || seen.has(c.url)) continue;
+    seen.add(c.url);
+    out.push(c);
+  }
+  return out;
+}
+const writeMine = (list) => store.write(K_RES, { links: list });
+
+/* ── 某一卷（某一天）用得到的連結 ───────────────────── */
+// 內建的：這一卷有自己的頁面就連那一頁，沒有就用站內搜尋；有日期就加上按日期的那幾個。再加上自己加給這一卷的
+function linksFor(book, day) {
+  const out = [];
+  for (const l of data ? data.links : []) {
+    if (book && l.books.includes(book)) {
+      if (l.search) {
+        const q = `${BOOK_NAME[book]} ${l.query}`.trim();
+        out.push({ title: `在 ${l.site} 搜尋「${q}」`, url: l.search.replace('{q}', encodeURIComponent(q)), site: l.site, note: '' });
+      } else {
+        out.push({ title: l.title, url: l.url, site: l.site, note: l.note });
+      }
+    }
+    if (day && l.daily) {
+      out.push({ title: `${l.title}：${Number(day.slice(5, 7))}月${Number(day.slice(8))}日`, url: l.daily.replace('{mmddyy}', mmddyy(day)), site: l.site, note: '' });
+    }
+  }
+  for (const m of readMine()) if (book && m.book === book) out.push({ title: m.title, url: m.url, site: siteOf(m.url), note: m.note, mine: true });
+  return out;
+}
+
+// 一個連結：名稱、網站、說明；新分頁打開，不帶來源網址
+function linkEl(l) {
+  const a = el('a', 'res-link');
+  a.href = l.url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.referrerPolicy = 'no-referrer';
+  const text = el('span', 'res-text');
+  text.append(el('span', 'res-title', l.title));
+  const meta = el('span', 'res-site', l.site);
+  if (l.mine) meta.append(el('span', 'res-mine', ' · 我加的'));
+  text.append(meta);
+  if (l.note) text.append(el('span', 'res-note', l.note));
+  a.append(text, el('span', 'res-out', '↗'));
+  a.setAttribute('aria-label', `${l.title}（${l.site}，在瀏覽器打開）`);
+  a.addEventListener('click', () => { if (navigator.onLine === false) toast('要上網才能打開這個連結'); });
+  return a;
+}
+
+// 章末、今日福音下面的「參考資料」：這一卷沒有任何連結就不畫
+function resourceLinksEl(book, day) {
+  const list = linksFor(book, day);
+  if (!list.length) return null;
+  const sec = el('section', 'res-ctx');
+  sec.append(el('h3', 'res-ctx-h', '參考資料'));
+  for (const l of list) sec.append(linkEl(l));
+  sec.append(el('p', 'hint res-ctx-note', '外部網站，要上網；內容屬於各網站。'));
+  return sec;
+}
+
+/* ── 讀經的「資源」分頁：內建的分組列出，最後是自己加的與加入的表單 ─── */
+let formOpen = false;
+function paintResources(host) {
+  host.textContent = '';
+  host.append(el('p', 'hint res-intro', '讀經時可以參考的網站。按一下用瀏覽器打開（要上網）。這裡只存網址，不存網站的內容；連到某一卷的，也會列在那一卷每一章的最後。'));
+  if (!data) {
+    host.append(el('p', 'empty', '載入中⋯'));
+    load().then(() => { if (host.isConnected) paintResources(host); }, () => {
+      if (!host.isConnected) return;
+      host.textContent = '';
+      host.append(el('p', 'empty', '無法載入參考資料的清單。'));
+    });
+    return;
+  }
+  for (const g of data.groups) {
+    const links = data.links.filter((l) => l.group === g.id);
+    if (!links.length) continue;
+    const sec = el('section', 'res-group');
+    sec.dataset.group = g.id;
+    sec.append(el('h3', 'res-group-h', g.title));
+    for (const l of links) {
+      const row = linkEl({ title: l.title, url: l.url, site: l.site, note: l.note });
+      if (l.books.length) row.querySelector('.res-text').append(el('span', 'res-books', l.books.map((b) => BOOK_NAME[b]).join('、')));
+      sec.append(row);
+    }
+    host.append(sec);
+  }
+
+  const mine = readMine();
+  const sec = el('section', 'res-group res-mine-group');
+  sec.dataset.group = 'mine';
+  sec.append(el('h3', 'res-group-h', '我加的'));
+  if (!mine.length) sec.append(el('p', 'hint', '還沒有。在下面貼上網址就能加入。'));
+  for (const m of mine) {
+    const row = el('div', 'res-mine-row');
+    const a = linkEl({ title: m.title, url: m.url, site: siteOf(m.url), note: m.note });
+    if (m.book) a.querySelector('.res-text').append(el('span', 'res-books', BOOK_NAME[m.book]));
+    const del = btn('刪除', 'btn btn-quiet res-del', () => {
+      if (!confirm(`刪除「${m.title}」？`)) return;
+      writeMine(readMine().filter((x) => x.url !== m.url));
+      toast('已刪除');
+      paintResources(host);
+    });
+    row.append(a, del);
+    sec.append(row);
+  }
+  sec.append(addForm(host));
+  host.append(sec);
+}
+
+function addForm(host) {
+  const d = document.createElement('details');
+  d.className = 'res-add';
+  d.open = formOpen;
+  d.addEventListener('toggle', () => { formOpen = d.open; });
+  const sum = document.createElement('summary');
+  sum.textContent = '加入一個連結';
+  const form = el('div', 'res-form');
+  const field = (label, input) => {
+    const f = el('label', 'res-field');
+    f.append(el('span', 'res-k', label), input);
+    return f;
+  };
+  const url = document.createElement('input');
+  url.type = 'url';
+  url.inputMode = 'url';
+  url.autocomplete = 'off';
+  url.placeholder = 'https://';
+  url.className = 'res-url';
+  const title = document.createElement('input');
+  title.type = 'text';
+  title.maxLength = 80;
+  title.placeholder = '例如：馬爾谷福音 聖經評論';
+  title.className = 'res-name';
+  const book = document.createElement('select');
+  book.className = 'res-book';
+  for (const [v, t] of [['', '不限（只列在這裡）'], ...BOOKS]) {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = t;
+    book.append(o);
+  }
+  const note = document.createElement('input');
+  note.type = 'text';
+  note.maxLength = 200;
+  note.className = 'res-note-in';
+  const err = el('p', 'res-err');
+  err.hidden = true;
+  const save = btn('加入', 'btn btn-primary btn-block res-save', () => {
+    const u = cleanUrl(url.value);
+    if (!u) { err.textContent = '網址要以 http:// 或 https:// 開頭的網頁。'; err.hidden = false; return; }
+    const list = readMine();
+    if (list.some((m) => m.url === u)) { err.textContent = '這個網址已經在清單裡了。'; err.hidden = false; return; }
+    if (list.length >= MAX_MINE) { err.textContent = `最多 ${MAX_MINE} 個連結。`; err.hidden = false; return; }
+    const item = cleanMine({ title: title.value, url: u, book: book.value, note: note.value, at: new Date().toISOString() });
+    if (!writeMine([...list, item])) return;
+    formOpen = false;
+    toast(`已加入：${item.title}`);
+    paintResources(host);
+  });
+  form.append(field('網址', url), field('名稱（可留空）', title), field('列在哪一卷的章末', book), field('說明（可留空）', note), err, save);
+  d.append(sum, form);
+  return d;
+}
+
+/* ── 備份 ─────────────────────────────────────────── */
+// 自己加的連結；沒有就是 null
+function resourcesExport() {
+  const mine = readMine();
+  return mine.length ? { links: mine } : null;
+}
+// 備份檔裡的連結：一筆一筆檢查，同一個網址不重複；只是存起來，不會連上那些網站
+function resourcesImport(raw) {
+  const added = { links: 0 };
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.links)) return added;
+  const list = readMine();
+  const have = new Set(list.map((m) => m.url));
+  for (const r of raw.links.slice(0, MAX_MINE)) {
+    if (list.length >= MAX_MINE) break;
+    const c = cleanMine(r);
+    if (!c || have.has(c.url)) continue;
+    have.add(c.url);
+    list.push(c);
+    added.links++;
+  }
+  if (added.links) writeMine(list);
+  return added;
+}
+
+load().catch(() => {});      // 早一點載入，章末的參考資料第一次就畫得出來
+Object.assign(window, { resourceLinksEl, paintResources, resourcesExport, resourcesImport, resourcesReady: () => load().then(() => {}, () => {}) });
+})();

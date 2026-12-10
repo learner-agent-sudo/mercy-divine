@@ -1,0 +1,35 @@
+{
+  "note": "讀經的參考資料：外部網站的連結。這裡只放網站名稱、網址和自己寫的一句說明，不抄、不存網站的內容（內容的版權屬於各網站）；按了用瀏覽器打開，要上網。group 是分組；books 是用在哪幾卷（mat、mrk、luk、jhn、act），會在那一卷的章末與今日福音下面列出；search 是站內搜尋的網址，{q} 換成那一卷的書名加上 query；daily 是某一天的網址，{mmddyy} 換成那一天（月日年各兩位）。",
+  "groups": [
+    { "id": "commentary", "title": "聖經評論與註釋" },
+    { "id": "daily", "title": "每日讀經" }
+  ],
+  "links": [
+    {
+      "id": "claret-mat",
+      "group": "commentary",
+      "title": "瑪竇福音 聖經評論",
+      "url": "https://www.bibleclaret.com/%e7%91%aa%e7%ab%87%e7%a6%8f%e9%9f%b3-%e8%81%96%e7%b6%93%e8%a9%95%e8%ab%96/",
+      "books": ["mat"],
+      "note": "瑪竇福音的評論與解釋。"
+    },
+    {
+      "id": "claret",
+      "group": "commentary",
+      "title": "bibleclaret 聖經評論",
+      "url": "https://www.bibleclaret.com/",
+      "search": "https://www.bibleclaret.com/?s={q}",
+      "query": "聖經評論",
+      "books": ["mrk", "luk", "jhn", "act"],
+      "note": "網站的首頁。馬爾谷、路加、若望福音與宗徒大事錄在章末用站內搜尋找那一卷的評論。"
+    },
+    {
+      "id": "usccb",
+      "group": "daily",
+      "title": "Daily Bible Readings（美國主教團，英文）",
+      "url": "https://bible.usccb.org/daily-bible-reading",
+      "daily": "https://bible.usccb.org/bible/readings/{mmddyy}.cfm",
+      "note": "每天彌撒的讀經（英文）。今日福音頁有那一天的連結，可以對照。"
+    }
+  ]
+}
