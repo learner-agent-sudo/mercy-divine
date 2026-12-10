@@ -249,8 +249,9 @@ await page.click('#nov-mark');
 await page.waitForSelector('.nov-status.is-done');
 const done = await store();
 ok('finishing day 9 records one done entry and clears the run', done.done.length === 1 && done.runs.souls === undefined);
-ok('the entry has the start, today as the end, and the intention',
-   JSON.stringify(done.done[0]) === JSON.stringify({ id: 'souls', start: daysAgo(8), end: TODAY, for: '亡父 若瑟' }));
+ok('the entry has the start, today as the end, the intention, and the date of each day',
+   JSON.stringify(done.done[0]) === JSON.stringify({ id: 'souls', start: daysAgo(8), end: TODAY, for: '亡父 若瑟',
+     days: { ...past, 9: TODAY } }));
 ok('a toast says the novena is finished', (await text('#toast')) === `${nov.name}念完了`);
 ok('finishing goes back to the cover, which says 九天都念完了', (await text('.nov-today-text')) === '九天都念完了'
    && (await count('.nov-day-title')) === 0);

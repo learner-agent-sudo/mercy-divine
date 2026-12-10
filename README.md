@@ -44,12 +44,13 @@ The home screen starts with the app's name, the date and, under it, the day in t
 year with a dot in the colour of the vestments. Under that, **今天** is one row of what each part
 asks of today, ticked in gold once done and a red ring until then: 祈禱 (at least once today),
 今日福音 (its 讀完了), and 九日敬禮 while one is under way (every one under way read today).
-Tapping one opens that part — 祈禱紀錄, today's Gospel, or the novena. Then a card for each part: **祈禱** (the chaplet and the Rosary,
+Tapping one opens that part — 善功, today's Gospel, or the novena. Then a card for each part: **祈禱** (the chaplet and the Rosary,
 with a small picture, today's state and the totals), **讀經**, **九日敬禮** and **修和聖事**.
 Every card has a picture on the left with **換圖** under it, so each part can show a photo of
 your own; tapping the picture or the title opens that part, and the small gold button under the
-status line does the usual next step (繼續讀, 念第 N 天, 告明時). 設定 is the gear at the top
-right; 補記 and 祈禱紀錄 are at the foot of the prayer card. Each prayer shows its own picture:
+status line does the usual next step (繼續讀, 念第 N 天, 告明時). At the top right are **善功**
+(three small flowers; see below) and the gear for 設定; 補記 and 善功紀錄 are at the foot of the
+prayer card. Each prayer shows its own picture:
 the chaplet's is 耶穌，我信賴祢, the Rosary's is 永援聖母 (`rosary:home` in `data/images.json`).
 The other three cards start with original drawings — an open Bible under the ☧, a church's
 votive rack with nine lit candles, and the crossed keys under the dove (`images/section-*.svg`,
@@ -63,7 +64,8 @@ picture also sits at the top of that part's 步驟 tab.
   - **全文模式** — the whole chaplet on one scrolling page, as in a prayer book.
 - **我已誦畢** at the end records the session — date, time, how long it took, and an
   optional intention.
-- **祈禱紀錄** shows a calendar of the days you prayed, your streak, and every session.
+- **善功** shows prayer, Bible reading and novena days together — the month's bouquet, a
+  calendar, the streak, and every session.
 - The screen stays awake while praying, and on each day of a 九日敬禮 (設定 → 祈禱時保持螢幕不熄
   turns both off); the text size is adjustable in 設定.
 
@@ -459,29 +461,43 @@ OEMs' silent mode, or a battery saver — and no web page can detect or override
 those. The behaviour varies enough between manufacturers that the test button, pressed
 while DND is on, is the only reliable answer for a given phone.
 
-## The prayer flower
+## 善功
 
-祈禱紀錄 opens on a flower rather than a grid, and it carries both prayers at once:
-**the chaplet is the outer ring of petals, the rosary the inner whorl.**
-Each day of the month appears in both rings, so a glance shows which prayer was said on
-which day, or that both were.
+**善功** — the pill at the top right of the home screen, 善功紀錄 on the prayer card, or the
+祈禱 chip in 今天 — puts the three daily practices together. Nothing is entered here; it is
+gathered from what each part already records:
 
-A day prayed lights its mark — gold on the outer ring, blue on the inner — deepening
-with a second time and deeper again at three. Petals are broad and overlap their
-neighbours, so the lit days read as a layered bloom rather than a row of spokes; the
-unlit ones stay faint enough to leave the flower to them. The centre holds the month's total across
-both prayers and how many days they cover; touching a petal or a stamen reads out that
-day, with its mysteries and whatever intention was written.
+- **祈禱** — every chaplet and Rosary, prayed in the app or logged with 補記;
+- **讀經** — every 讀完了 in 讀經, 今日福音 included (one press is one reading, even when the
+  Gospel of the day has several ranges);
+- **九日敬禮** — every day of a novena prayed, under way or finished.
 
-Days still to come are drawn faintly rather than left out, so the window is always a
-whole circle — an unfinished month is not shown as a broken one. A day that passed
-without prayer sits between the two: present, but unlit.
+At the top are the streak (days in a row with any of them; today does not break it until it is
+over), the days with any, and the total.
 
-The grid calendar is still there behind **看月曆** for when an exact date matters.
+**The month's bouquet.** One flower per good work: a white flower for each chaplet, a red rose
+for each Rosary (the Rosary is a crown of roses), a gold lily for each day of Bible reading —
+「你們觀察一下田間的百合花怎樣生長」(瑪 6:28) — and a purple flower of nine petals for each
+novena day, one petal for each of the nine. The month's first sits at the centre and the rest
+spiral outward, so the bouquet grows from the middle; with more flowers each is drawn smaller
+and the whole stays in the frame. Under it, a line counts each flower and the days. Touching a
+flower reads out its day and what it was — the time and mysteries of a prayer, the passages
+read, which day of which novena — lifts that day's flowers above a veil and moves the calendar
+to that day. Behind it sit the bouquets of up to two earlier months that have anything (a year
+back at most), misted and labelled; tap one to go to that month.
 
-Behind each month's bouquet sit the bouquets of up to three earlier months that have
-records (looking back a year at most), misted and labelled with their month; tap one to
-switch to that month. In a month with no prayers yet, those earlier bouquets are what you see.
+**The calendar and the day.** Under the bouquet, each day of the month has a dot for each kind
+done: red for prayer, gold for reading, purple for a novena. Tap a day to list it underneath —
+prayers and readings with their times in order, 補記 marked, a novena day last since only its
+date is kept. It opens on today, or for another month on its last day with anything. The table
+under that compares the month with the one before: prayers (and of each kind), days of reading
+(passages, and days 今日福音 was ticked), novena days (and which novenas), and days with any.
+祈禱紀錄 at the foot lists the prayers newest first, 20 at a time, with × to delete one.
+
+Finished novenas used to keep only their first and last dates; for those the nine days are
+taken as consecutive from the first, the ninth on the day it was finished. From now on each
+day's date is kept, in the backup too, and importing a backup that has them fills them in.
+Unticking 今日福音 also takes that reading out of 善功 and the 讀經 紀錄.
 
 
 
@@ -491,7 +507,7 @@ switch to that month. In a month with no prayers yet, those earlier bouquets are
 church. Pick the date and time it actually happened, add an intention if you want, and it
 joins the same record — counting towards the streak, the calendar and the totals.
 
-Logged prayers are marked 補記 in the history and carry no duration, since none was
+Logged prayers are marked 補記 in 善功 and carry no duration, since none was
 measured; the distinction survives export and import. Times in the future are refused.
 
 
@@ -516,7 +532,7 @@ Five suites cover the things that would hurt most if they broke:
 | `tap` | a slow or slightly wobbly touch counts as one bead; drags, swipes and momentum scrolling do not |
 | `haptics` | the five vibration signals stay distinguishable, every pulse is long enough to feel, and the strength setting scales them |
 | `manual-log` | a prayer said elsewhere is recorded, dated, counted with the rest, and stays marked through a backup |
-| `rose` | a petal in each ring per day, the two prayers counted apart, future days set apart from missed ones, and the calendar still reachable |
+| `rose` | one flower per prayer (white for the chaplet, a rose for the Rosary), the first at the heart, smaller as the month fills, tapping a flower reads its day and lifts that day's flowers, other months and the earlier bouquets behind, and the calendar shown with it |
 | `rosary` | the mysteries and their scripture, the weekday cycle, the 78-step sequence, and the chaplet still intact beside it |
 | `import-safety` | a backup file from anywhere cannot make the app reach the network or write malformed data |
 | `bible` | books, chapters and sections, marking read (and surviving a reload), parallels and the event pages, timeline, themes, people (their sayings, tabs, context links, speaker chips), log, search, the back button layer by layer, backup import checks, the single-file preview |
@@ -525,6 +541,7 @@ Five suites cover the things that would hurt most if they broke:
 | `novena` | the home card, the list and the nine days, the texts verbatim, marking and undoing a day, the gap notice, the intention kept and copied into the finished record, restart, the back button layer by layer, bad storage |
 | `confession` | the home card and its lines, the six steps in order, the three tabs, the 省察 forms, sections and ticks (with counts, kept through a reload), the rite with its gold-bordered words and 我的省察, the 痛悔經 choice, recording and removing a day, the wording of "how long ago", the back button |
 | `daily-tick` | 今日福音's 讀完了 is a tick per day (unticked by default even when the verses were read, undo keeps verses read before), the week strip, the ticks through a reload and a backup, the liturgical day under the date, the pictures on the home cards and the 修和聖事 page |
+| `deeds` | 善功: prayer, Bible reading and novena days together — the flowers of each kind, the calendar dots, the day's list in order, the numbers against last month, old finished novenas without dates, a backup filling those dates in, unticking 今日福音 taking its reading out, paging the prayer log, an empty start, and a narrow dark screen |
 | `resources` | the 資源 library (built-in groups, links that open outside the app without a referrer), adding your own (missing https, duplicates and non-web addresses refused, the name falls back to the site), 參考資料 at the end of a chapter and on 今日福音 with that day's readings, deleting, the backup round trip, and that nothing ever connects to those sites |
 
 The suites drive a real browser at phone size and fail on any console error.
@@ -533,7 +550,7 @@ The suites drive a real browser at phone size and fail on any console error.
 
 ```
 index.html              app shell — every screen
-app.js                  logic: prayer flow, records, calendar, settings
+app.js                  logic: prayer flow, records, 善功 (bouquet, calendar, the day), settings
 bible.js                Bible reading: books, chapters, events, progress, 今日福音, the window
 resources.js            the 資源 library of reference links, and 參考資料 under chapters and 今日福音
 lectionary.js           the liturgical calendar and the Gospel of every day

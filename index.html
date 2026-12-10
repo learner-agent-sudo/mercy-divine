@@ -38,9 +38,13 @@
         <h1 class="home-date" id="home-date"></h1>
         <p class="home-lit" id="home-lit" hidden><span class="lit-dot" id="home-lit-dot" aria-hidden="true"></span><span id="home-lit-name"></span></p>
       </div>
-      <button type="button" class="icon-btn home-gear" data-go="settings" aria-label="設定">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      </button>
+      <div class="home-tools">
+        <!-- 善功：祈禱、讀經、九日敬禮的紀錄放在一起看；小花由 app.js 畫 -->
+        <button type="button" class="home-deeds" data-go="history"><span class="home-deeds-icon" id="home-deeds-icon" aria-hidden="true"></span><span>善功</span></button>
+        <button type="button" class="icon-btn home-gear" data-go="settings" aria-label="設定">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
     </header>
 
     <!-- 今天：每一部分今天該做的做了沒有（祈禱、今日福音、進行中的九日敬禮），由 app.js 填 -->
@@ -75,7 +79,7 @@
       <button type="button" id="start-btn" class="btn btn-primary btn-block btn-lg">開始祈禱</button>
       <div class="hub-links">
         <button type="button" id="manual-btn" class="btn btn-quiet">補記一次祈禱</button>
-        <button type="button" class="btn btn-quiet" data-go="history">祈禱紀錄</button>
+        <button type="button" class="btn btn-quiet" data-go="history">善功紀錄</button>
       </div>
     </div>
 
@@ -253,10 +257,11 @@
   </section>
 
   <!-- ── 紀錄 ───────────────────────────────────────── -->
-  <section id="view-history" class="view" aria-label="祈禱紀錄">
+  <!-- 善功：祈禱、讀經、九日敬禮放在一起看。內容全由各部分自己的紀錄整理出來（app.js 的 allDeeds） -->
+  <section id="view-history" class="view" aria-label="善功">
     <header class="bar">
       <button type="button" class="icon-btn" data-go="home" aria-label="返回">‹</button>
-      <div class="bar-title">祈禱紀錄</div>
+      <div class="bar-title">善功</div>
       <span class="bar-spacer"></span>
     </header>
 
@@ -269,21 +274,25 @@
         <button type="button" id="cal-next" class="icon-btn" aria-label="下個月">›</button>
       </div>
 
-      <figure class="rose" id="rose" aria-label="本月的祈禱花束"></figure>
+      <figure class="rose" id="rose" aria-label="這個月的善功花束"></figure>
       <p class="bq-legend" id="bq-legend"></p>
       <p class="rose-read" id="rose-read" aria-live="polite"></p>
 
-      <div class="cal" id="cal" hidden>
+      <div class="cal" id="cal">
         <div class="cal-dow" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
         <div class="cal-grid" id="cal-grid"></div>
+        <p class="cal-key" aria-hidden="true"><span class="is-prayer"><i class="cal-dot"></i>祈禱</span><span class="is-bible"><i class="cal-dot"></i>讀經</span><span class="is-novena"><i class="cal-dot"></i>九日敬禮</span></p>
       </div>
 
-      <button type="button" id="cal-toggle" class="btn btn-tiny rose-toggle">看月曆</button>
+      <div class="deed-day" id="deed-day" aria-live="polite"></div>
+
+      <table class="deed-nums" id="deed-nums" aria-label="這個月和上個月"></table>
     </div>
 
-    <h2 class="section-title">近期</h2>
+    <h2 class="section-title">祈禱紀錄</h2>
     <ul class="log" id="log"></ul>
-    <p class="empty" id="log-empty" hidden>還沒有紀錄。誦念一次串經後，這裡就會留下記號。</p>
+    <p class="empty" id="log-empty" hidden>還沒有祈禱紀錄。誦念一次串經後，這裡就會留下記號。</p>
+    <button type="button" id="log-more" class="btn btn-block log-more" hidden>顯示更早的</button>
   </section>
 
   <!-- ── 讀經 ───────────────────────────────────────── -->

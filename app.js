@@ -1090,13 +1090,68 @@ function saveManual() {
   renderHome();
 }
 
-/* ── 紀錄 ─────────────────────────────────────────── */
+/* ── 善功：祈禱、讀經、九日敬禮放在一起 ─────────────── */
+// 全都是從各部分自己的紀錄整理出來的，這一頁不另外存任何東西：
+//   祈禱     每唸一次一朵（串經是白花，玫瑰經是紅玫瑰）
+//   讀經     有讀經的每一天一朵金色百合，那天讀的每一段都在裡面
+//   九日敬禮 念過的每一天一朵九瓣紫花（同一天補念了兩天就是兩朵）
 let calMonth = new Date();
+let deedSel = null;           // 月曆上選的那一天（YYYY-MM-DD）
 
-/* ── 祈禱花束 ─────────────────────────────────────── */
-// 一個月一束花：每唸一次開一朵。慈悲串經是白花，玫瑰經是紅玫瑰——
+const DEED_KINDS = ['prayer', 'bible', 'novena'];
+const DEED_NAME = { prayer: '祈禱', bible: '讀經', novena: '九日敬禮' };
+const CN_N = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
+const WEEKDAY = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+const keyToDate = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
+
+// 所有的善功，依時間先後。每一筆 { kind, flower, at, key, … }：flower 決定畫哪一種花
+function allDeeds() {
+  const out = [];
+  for (const rec of records) {
+    const at = new Date(rec.ts);
+    if (Number.isNaN(at.getTime())) continue;
+    const id = rec.set || 'chaplet';
+    out.push({ kind: 'prayer', flower: id, at, key: dayKey(at), rec, set: SETS.find((s) => s.id === id) || null });
+  }
+  const byDay = new Map();
+  for (const r of typeof bibleDeeds === 'function' ? bibleDeeds() : []) {
+    if (Number.isNaN(r.at.getTime())) continue;
+    const key = dayKey(r.at);
+    if (!byDay.has(key)) byDay.set(key, { kind: 'bible', flower: 'bible', at: r.at, key, reads: [] });
+    byDay.get(key).reads.push(r);
+  }
+  out.push(...byDay.values());
+  // 九日敬禮只記了哪一天，沒有時刻：排在那天的中午
+  for (const n of typeof novenaDeeds === 'function' ? novenaDeeds() : []) {
+    out.push({ kind: 'novena', flower: 'novena', at: new Date(`${n.date}T12:00`), key: n.date, nov: n });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+const deedsIn = (all, y, m) => all.filter((x) => x.at.getFullYear() === y && x.at.getMonth() === m);
+const monthOf = (d) => d.getFullYear() * 12 + d.getMonth();
+
+// 連續天數：今天還沒做也不中斷，從昨天往回數
+function deedStreak(keys) {
+  const cursor = new Date();
+  if (!keys.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let n = 0;
+  while (keys.has(dayKey(cursor))) { n++; cursor.setDate(cursor.getDate() - 1); }
+  return n;
+}
+
+// 一段經文怎麼稱呼：每日福音的勾記下的是「今日福音」；勾的是別天的，寫出是哪一天的
+function readLabel(r) {
+  if (!r.daily) return r.ref;
+  if (r.daily === dayKey(r.at)) return `今日福音 ${r.ref}`;
+  const d = keyToDate(r.daily);
+  return `${d.getMonth() + 1}月${d.getDate()}日的福音 ${r.ref}`;
+}
+
+/* ── 善功花束 ─────────────────────────────────────── */
+// 一個月一束花：每做一件善功開一朵。慈悲串經是白花，玫瑰經是紅玫瑰——
 // 「玫瑰經」本來就是玫瑰花冠；白色取自慈悲耶穌像裡淡色的那道光。
-// 這個月的第一次放在正中，之後順著黃金角一圈圈往外，花束是從中間長出來的。
+// 讀經是金色的百合，九日敬禮是九瓣的紫花。
+// 這個月的第一件放在正中，之後順著黃金角一圈圈往外，花束是從中間長出來的。
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}) => {
   const n = document.createElementNS(SVG_NS, tag);
@@ -1121,6 +1176,9 @@ function flowerDefs(svg, pre) {
   lin('r2', [['0%', '#7A211C'], ['60%', '#AE3B2C'], ['100%', '#B8452F']]);
   lin('r3', [['0%', '#651814'], ['65%', '#962D24'], ['100%', '#A13326']]);   // 越往花心越深
   lin('w', [['0%', '#D9CFC0'], ['50%', '#F2ECE2'], ['100%', '#FFFFFF']]);
+  lin('l1', [['0%', '#C27F17'], ['50%', '#E4AE3C'], ['100%', '#F7DA85']]);   // 百合外輪
+  lin('l2', [['0%', '#B87413'], ['55%', '#DDA233'], ['100%', '#F2CB62']]);   // 百合內輪
+  lin('v', [['0%', '#47205F'], ['50%', '#7A4CA8'], ['100%', '#AE8BD9']]);     // 九瓣紫花
   lin('leaf', [['0%', '#4A6B3A'], ['100%', '#76944F']], ['0', '0', '1', '1']);
   svg.appendChild(d);
 }
@@ -1183,8 +1241,77 @@ function drawWhite(g, pre, r, seed) {
   return k;
 }
 
-const FLOWER = { rosary: drawRose, chaplet: drawWhite };
-const drawFlower = (setId) => FLOWER[setId] || drawWhite;
+// 讀經是金色的百合：「你們觀察一下田間的百合花怎樣生長」（瑪 6:28）。
+// 外三片寬、內三片窄的尖瓣，淡綠的花心，六根花絲帶著褐色的花藥；六個尖角和兩種圓花都不像。
+// 全開時半徑約 66。
+const LILY_OUT = 'M0 -3 C-14 -11 -21 -28 -18 -43 C-15 -55 -6 -61 0 -67 C6 -61 15 -55 18 -43 C21 -28 14 -11 0 -3 Z';
+const LILY_IN  = 'M0 -3 C-10 -12 -15 -28 -13 -42 C-11 -53 -4 -59 0 -64 C4 -59 11 -53 13 -42 C15 -28 10 -12 0 -3 Z';
+function drawLily(g, pre, r, seed) {
+  const k = (r / 66) * 0.96;
+  const line = Math.max(0.55, Math.min(1.5, r * 0.034));
+  for (const [turn, d, grad] of [[0, LILY_OUT, 'l1'], [60, LILY_IN, 'l2']]) {
+    for (let i = 0; i < 3; i++) {
+      const j = wobble(seed * 3 + i + turn, 4.1) - 0.5;
+      const t = `rotate(${turn + i * 120 + j * 9}) scale(${1 + j * 0.08})`;
+      g.appendChild(svgEl('path', {
+        d, fill: `url(#${pre}-${grad})`, stroke: '#8A5A12',
+        'stroke-width': line / k, 'stroke-linejoin': 'round', transform: t,
+      }));
+      g.appendChild(svgEl('path', {
+        d: 'M0 -9 C-1 -24 0 -42 0 -56', fill: 'none', stroke: '#A86C14', opacity: 0.55,
+        'stroke-width': line / k * 0.8, 'stroke-linecap': 'round', transform: t,
+      }));
+    }
+  }
+  g.appendChild(svgEl('circle', { r: 11, fill: '#D9CF7E', opacity: 0.9 }));
+  for (let i = 0; i < 6; i++) {
+    const deg = i * 60 + 30 + (wobble(seed + i, 6.6) - 0.5) * 14;
+    const a = (deg * Math.PI) / 180;
+    const x = (Math.sin(a) * 27).toFixed(1);
+    const y = (-Math.cos(a) * 27).toFixed(1);
+    g.appendChild(svgEl('line', {
+      x1: 0, y1: 0, x2: x, y2: y, stroke: '#B9AE58', 'stroke-width': line / k * 0.9, 'stroke-linecap': 'round',
+    }));
+    g.appendChild(svgEl('ellipse', {
+      cx: x, cy: y, rx: 2.6, ry: 5.2, fill: '#8C451A', transform: `rotate(${(deg + 90).toFixed(1)} ${x} ${y})`,
+    }));
+  }
+  g.appendChild(svgEl('circle', { r: 4, fill: '#8F9C3C', stroke: '#66712A', 'stroke-width': line / k * 0.6 }));
+  return k;
+}
+
+// 九日敬禮是九瓣的紫花：九天，一天一片花瓣。金黃的花盤上一圈圈小點。全開時半徑約 52。
+const NINE_PETAL = 'M0 -6 C-8 -12 -11.5 -28 -10 -41 C-9 -51 9 -51 10 -41 C11.5 -28 8 -12 0 -6 Z';
+function drawNine(g, pre, r, seed) {
+  const k = (r / 52) * 0.96;
+  const line = Math.max(0.55, Math.min(1.5, r * 0.034));
+  for (let i = 0; i < 9; i++) {
+    const j = wobble(seed * 9 + i, 5.7) - 0.5;
+    const t = `rotate(${i * 40 + j * 7}) scale(${1 + j * 0.1})`;
+    g.appendChild(svgEl('path', {
+      d: NINE_PETAL, fill: `url(#${pre}-v)`, stroke: '#3F1D56',
+      'stroke-width': line / k, 'stroke-linejoin': 'round', transform: t,
+    }));
+    g.appendChild(svgEl('path', {
+      d: 'M0 -14 C0 -24 0 -32 0 -42', fill: 'none', stroke: '#E9DDF5', opacity: 0.35,
+      'stroke-width': line / k * 0.8, 'stroke-linecap': 'round', transform: t,
+    }));
+  }
+  g.appendChild(svgEl('circle', { r: 13, fill: '#E7B53A', stroke: '#8C6216', 'stroke-width': line / k * 0.8 }));
+  for (let i = 0; i < 22; i++) {
+    const rho = 2.2 * Math.sqrt(i + 0.6);
+    const th = i * 2.39996;
+    g.appendChild(svgEl('circle', {
+      cx: (rho * Math.cos(th)).toFixed(2), cy: (rho * Math.sin(th)).toFixed(2),
+      r: (0.8 + rho * 0.07).toFixed(2), fill: '#A9701A', opacity: 0.85,
+    }));
+  }
+  return k;
+}
+
+// 花的種類：祈禱用經文的 id（玫瑰經、串經），讀經與九日敬禮各一種
+const FLOWER = { rosary: drawRose, chaplet: drawWhite, bible: drawLily, novena: drawNine };
+const drawFlower = (kind) => FLOWER[kind] || drawWhite;
 
 function drawLeaf(g, pre, x, y, rot, s) {
   const t = `translate(${x} ${y}) rotate(${rot}) scale(${s})`;
@@ -1198,25 +1325,21 @@ function drawLeaf(g, pre, x, y, rot, s) {
 }
 
 // 圖例用的小花
-function flowerIcon(setId) {
+function flowerIcon(kind) {
   const svg = svgEl('svg', { viewBox: '0 0 40 40', class: 'bq-icon', 'aria-hidden': 'true' });
-  const pre = `ic-${setId}`;
+  const pre = `ic-${kind}`;
   flowerDefs(svg, pre);
   const g = svgEl('g');
-  const k = drawFlower(setId)(g, pre, 18, 2);
+  const k = drawFlower(kind)(g, pre, 18, 2);
   g.setAttribute('transform', `translate(20 20) scale(${k.toFixed(4)})`);
   svg.appendChild(g);
   return svg;
 }
 
-// 當月的每一次誦唸，依時間先後排好。
-function monthSessions(setId, y, m) {
-  return records
-    .filter((r) => (r.set || 'chaplet') === setId)
-    .map((rec) => ({ rec, at: new Date(rec.ts) }))
-    .filter((x) => x.at.getFullYear() === y && x.at.getMonth() === m)
-    .sort((a, b) => a.at - b.at);
-}
+// 花束裡的每一種花：兩套經文、讀經、九日敬禮
+const flowerKinds = () => [...SETS.map((s) => [s.id, s.short || s.title]), ['bible', '讀經'], ['novena', '九日敬禮']];
+// 尖瓣的百合看起來比圓的花小一點，畫大一些；串經的白花稍小
+const FLOWER_SIZE = { chaplet: 0.95, bible: 1.06 };
 
 // 花束的版面。花越多，花束張得越開、每朵越小，但整束都留在畫面裡。
 const TIE = { x: 200, y: 372 };
@@ -1240,30 +1363,25 @@ const PAST_SLOTS = [
   { tx: TIE.x + 105, ty: TIE.y - 40, s: 0.56 },
 ];
 
-const hasRecordsIn = (y, m) => records.some((r) => {
-  const at = new Date(r.ts);
-  return at.getFullYear() === y && at.getMonth() === m;
-});
-
-// 往前找最近、有紀錄的幾個月（最多看 12 個月）
-function pastMonthsBefore(y, m) {
+// 往前找最近、有善功的幾個月（最多看 12 個月）
+function pastMonthsBefore(all, y, m) {
+  const have = new Set(all.map((x) => monthOf(x.at)));
   const out = [];
   for (let k = 1; k <= PAST_LOOK && out.length < PAST_MAX; k++) {
     const d = new Date(y, m - k, 1);
-    if (hasRecordsIn(d.getFullYear(), d.getMonth())) out.push(d);
+    if (have.has(monthOf(d))) out.push(d);
   }
   return out;
 }
 
 const monthName = (d, y) => (d.getFullYear() === y ? `${d.getMonth() + 1}月` : `${d.getFullYear()}年${d.getMonth() + 1}月`);
 
-// 一個月的整束花（包裝紙、莖、葉、綁帶、花）。
+// 一個月的整束花（包裝紙、莖、葉、綁帶、花）。month 是這個月的善功，依時間先後。
 // past 為 true 是襯在後面的之前幾個月：花不開、不能點，只畫前 PAST_FLOWERS 朵。
-function bouquetGroup(y, m, pre, { past = false } = {}) {
-  const bySet = new Map(SETS.map((set) => [set.id, monthSessions(set.id, y, m)]));
-  const all = SETS.flatMap((set) => bySet.get(set.id).map((x, i) => ({ ...x, set, nth: i + 1 })))
-    .sort((a, b) => a.at - b.at);
-  const days = new Set(all.map((x) => dayKey(x.at)));
+function bouquetGroup(y, m, month, pre, { past = false } = {}) {
+  const count = {};             // 每一種花各幾朵；nth 是這一朵是這個月的第幾朵
+  const all = month.map((x) => ({ ...x, nth: (count[x.flower] = (count[x.flower] || 0) + 1) }));
+  const days = new Set(all.map((x) => x.key));
   const shown = past ? all.slice(0, PAST_FLOWERS) : all;
   const N = shown.length;
   const L = bouquetLayout(N);
@@ -1285,10 +1403,9 @@ function bouquetGroup(y, m, pre, { past = false } = {}) {
     const j = wobble(i, 9.1) - 0.5;
     return {
       ...x, i,
-      key: dayKey(x.at),
       x: L.cx + (L.rx - L.fr * 0.55) * rho * Math.cos(th),
       y: L.cy + (L.ry - L.fr * 0.55) * rho * Math.sin(th),
-      r: L.fr * (1 + j * 0.16) * (x.set.id === 'chaplet' ? 0.95 : 1),
+      r: L.fr * (1 + j * 0.16) * (FLOWER_SIZE[x.flower] || 1),
       rot: j * 40,
     };
   });
@@ -1341,15 +1458,15 @@ function bouquetGroup(y, m, pre, { past = false } = {}) {
   const flowers = svgEl('g');
   for (const f of [...list].sort((a, b) => a.y - b.y)) {
     const outer = past
-      ? svgEl('g', { class: `bq-past-flower ${f.set.id}`, transform: `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)})` })
+      ? svgEl('g', { class: `bq-past-flower ${f.flower}`, transform: `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)})` })
       : svgEl('g', {
-        class: `flower ${f.set.id}`, transform: `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)})`,
-        'data-set': f.set.id, 'data-nth': f.nth, 'data-day': f.at.getDate(), 'data-key': f.key,
+        class: `flower ${f.flower}`, transform: `translate(${f.x.toFixed(1)} ${f.y.toFixed(1)})`,
+        'data-set': f.flower, 'data-kind': f.kind, 'data-nth': f.nth, 'data-day': f.at.getDate(), 'data-key': f.key,
         style: `--i:${f.i}`,
       });
     const shape = svgEl('g');
     // 花是照原始大小畫的，畫完才知道要縮多少，再把整朵縮到定位
-    const k = drawFlower(f.set.id)(shape, pre, f.r, f.i + 1);
+    const k = drawFlower(f.flower)(shape, pre, f.r, f.i + 1);
     shape.setAttribute('transform', `rotate(${f.rot.toFixed(1)}) scale(${k.toFixed(4)})`);
     if (past) {
       outer.appendChild(shape);                          // 之前的花不開花、沒有光圈，也不接受輕觸
@@ -1370,11 +1487,12 @@ function bouquetGroup(y, m, pre, { past = false } = {}) {
   const leafTop = L.cy - (L.ry + L.fr * 0.1) * reach - 56;
   return {
     g, flowers: list, top: Math.min(paperTop, flowerTop, leafTop),
-    total: all.length, bySet, days,
+    total: all.length, count, days,
   };
 }
 
-function renderBouquet() {
+// all 是全部的善功，month 是正在看的這個月的
+function renderBouquet(all, month) {
   const y = calMonth.getFullYear();
   const m = calMonth.getMonth();
   const pre = 'bq';
@@ -1383,20 +1501,20 @@ function renderBouquet() {
   flowerDefs(svg, pre);
 
   // 這個月的花束：花、圖例與標題都用它
-  const cur = bouquetGroup(y, m, pre);
+  const cur = bouquetGroup(y, m, month, pre);
   bouquetFlowers = cur.flowers;
   const N = bouquetFlowers.length;
 
   // 之前幾個月的花束襯在後面：最遠的先畫，近的疊在前面
-  const pasts = pastMonthsBefore(y, m).map((d, i) => ({ d, slot: PAST_SLOTS[i] }));
+  const pasts = pastMonthsBefore(all, y, m).map((d, i) => ({ d, slot: PAST_SLOTS[i] }));
   bouquetPastCount = pasts.length;
 
-  svg.appendChild(svgEl('title')).textContent = `${y} 年 ${m + 1} 月的祈禱花束，共 ${N} 朵`
+  svg.appendChild(svgEl('title')).textContent = `${y} 年 ${m + 1} 月的善功花束，共 ${N} 朵`
     + (pasts.length ? `；後面是 ${pasts.map((p) => monthName(p.d, y)).join('、')}的花束` : '');
 
   const pastTops = [];
   for (const p of [...pasts].reverse()) {
-    const pg = bouquetGroup(p.d.getFullYear(), p.d.getMonth(), pre, { past: true });
+    const pg = bouquetGroup(p.d.getFullYear(), p.d.getMonth(), deedsIn(all, p.d.getFullYear(), p.d.getMonth()), pre, { past: true });
     const { tx, ty, s } = p.slot;
     pg.g.setAttribute('transform', `translate(${tx} ${ty}) scale(${s}) translate(${-TIE.x} ${-TIE.y})`);
     svg.appendChild(pg.g);
@@ -1461,15 +1579,15 @@ function renderBouquet() {
   rose.textContent = '';
   rose.appendChild(svg);
 
-  // 花束下面的一行：兩種花各幾朵、共幾天（只算這個月）
+  // 花束下面的一行：每一種花各幾朵、共幾天（只算這個月）
   const legend = $('#bq-legend');
   legend.textContent = '';
-  for (const set of SETS) {
+  for (const [kind, name] of flowerKinds()) {
     const key = el('span', 'bq-key');
-    key.dataset.set = set.id;
-    key.appendChild(flowerIcon(set.id));
-    key.appendChild(document.createTextNode(`${set.short || set.title} `));
-    key.appendChild(el('b', null, String(cur.bySet.get(set.id).length)));
+    key.dataset.set = kind;
+    key.appendChild(flowerIcon(kind));
+    key.appendChild(document.createTextNode(`${name} `));
+    key.appendChild(el('b', null, String(cur.count[kind] || 0)));
     legend.appendChild(key);
   }
   legend.appendChild(el('span', 'bq-days', `${cur.days.size} 天`));
@@ -1479,7 +1597,7 @@ function renderBouquet() {
 
 // 輕觸的提示；這個月沒有紀錄時，若後面有之前的花束，順便說一聲
 function bouquetHint() {
-  if (bouquetFlowers.length) return '輕觸一朵花，看是哪一天唸的。';
+  if (bouquetFlowers.length) return '輕觸一朵花，看是哪一天、做了什麼。';
   return '這個月還沒有紀錄。' + (bouquetPastCount ? '後面是之前幾個月的花束。' : '');
 }
 
@@ -1490,7 +1608,30 @@ function clearFlower() {
   $('#rose-read').textContent = bouquetHint();
 }
 
-// 點到一朵：說出是哪一天、幾點、第幾次，並把同一天的花都標出來。
+// 一朵花說的話：哪一天、幾點、是什麼
+function flowerText(f, m) {
+  const date = `${m + 1} 月 ${f.at.getDate()} 日`;
+  let parts;
+  let detail = '';
+  if (f.kind === 'bible') {
+    parts = [date, `讀經第 ${f.nth} 天`];
+    const shown = f.reads.slice(0, 3).map(readLabel);
+    detail = shown.join('、') + (f.reads.length > 3 ? ` 等 ${f.reads.length} 段` : '');
+  } else if (f.kind === 'novena') {
+    parts = [date, `${f.nov.name}第${CN_N[f.nov.n - 1]}天`];
+  } else {
+    const set = f.set;
+    const mystery = set && f.rec.mystery && set.mysterySets
+      ? (set.mysterySets.find((x) => x.id === f.rec.mystery) || {}).name : '';
+    parts = [`${date} ${fmtTime(f.at)}`, `${set ? set.short || set.title : '祈禱'}第 ${f.nth} 次`];
+    detail = [mystery, f.rec.note].filter(Boolean).join('、');
+  }
+  const sameDay = bouquetFlowers.filter((x) => x.key === f.key).length;
+  if (sameDay > 1) parts.push(`當天共 ${sameDay} 朵`);
+  return parts.join(' · ') + (detail ? ` — ${detail}` : '');
+}
+
+// 點到一朵：說出是哪一天、做了什麼，把同一天的花都標出來，月曆也換到那一天。
 // 其餘的不是調透明——那樣後面的莖會穿過花瓣露出來——而是在整束上面蓋一層
 // 薄紗，再把那天的幾朵複製一份放到紗的上面。
 function readFlower(f, m) {
@@ -1506,54 +1647,183 @@ function readFlower(f, m) {
     lifted.appendChild(copy);
   }
   svg.appendChild(lifted);
-
-  const set = f.set;
-  const name = set.short || set.title;
-  const sameDay = bouquetFlowers.filter((x) => x.key === f.key).length;
-  const mystery = f.rec.mystery && set.mysterySets
-    ? (set.mysterySets.find((x) => x.id === f.rec.mystery) || {}).name : '';
-  const parts = [`${m + 1} 月 ${f.at.getDate()} 日 ${fmtTime(f.at)}`, `${name}第 ${f.nth} 次`];
-  if (sameDay > 1) parts.push(`當天共 ${sameDay} 朵`);
-  const detail = [mystery, f.rec.note].filter(Boolean).join('、');
-  $('#rose-read').textContent = parts.join(' · ') + (detail ? ` — ${detail}` : '');
+  $('#rose-read').textContent = flowerText(f, m);
+  pickDay(f.key, false);
 }
 
 function renderHistory() {
-  const days = dayCounts();
+  const all = allDeeds();
+  const keys = new Set(all.map((x) => x.key));
   renderStats($('#history-stats'), [
-    [streak(), '連續天數'],
-    [days.size, '誦念天數'],
-    [records.length, '累計次數'],
+    [deedStreak(keys), '連續天數'],
+    [keys.size, '善功天數'],
+    [all.length, '累計善功'],
   ]);
-  renderBouquet();
-  renderCalendar(days);
+  renderMonth(all);
   renderLog();
 }
 
-function renderCalendar(days) {
+// 正在看的這個月：花束、月曆、選的那一天、和上個月比的數字
+let monthDeeds = [];
+function renderMonth(all = allDeeds()) {
   const y = calMonth.getFullYear();
   const m = calMonth.getMonth();
+  monthDeeds = deedsIn(all, y, m);
+  // 選的那一天要在這個月裡：看本月就選今天，看別的月就選那個月最後一天有紀錄的
+  if (!deedSel || keyToDate(deedSel).getFullYear() !== y || keyToDate(deedSel).getMonth() !== m) {
+    const now = new Date();
+    deedSel = now.getFullYear() === y && now.getMonth() === m ? dayKey(now)
+      : monthDeeds.length ? monthDeeds[monthDeeds.length - 1].key : null;
+  }
   $('#cal-label').textContent = `${y} 年 ${m + 1} 月`;
+  renderBouquet(all, monthDeeds);
+  renderDeedCalendar();
+  renderDeedDay();
+  renderDeedNums(all);
+}
 
+// 換到某一天：月曆標出來，下面列出那天的善功。fromCal 是點月曆來的：花束回到原樣
+function pickDay(key, fromCal) {
+  deedSel = key;
+  if (fromCal) clearFlower();
+  renderDeedCalendar();
+  renderDeedDay();
+}
+
+// 月曆：每一天下面幾個小圓點，祈禱紅、讀經金、九日敬禮紫
+function renderDeedCalendar() {
+  const y = calMonth.getFullYear();
+  const m = calMonth.getMonth();
+  const kinds = new Map();
+  for (const x of monthDeeds) {
+    if (!kinds.has(x.key)) kinds.set(x.key, new Set());
+    kinds.get(x.key).add(x.kind);
+  }
   const grid = $('#cal-grid');
   grid.textContent = '';
-  const first = new Date(y, m, 1);
-  const start = new Date(first);
-  start.setDate(1 - first.getDay());
   const todayKey = dayKey(new Date());
-
-  for (let i = 0; i < 42; i++) {
-    const d = new Date(start);
-    d.setDate(start.getDate() + i);
-    const key = dayKey(d);
-    const n = days.get(key) || 0;
-    const cell = el('div', 'cal-day', String(d.getDate()));
-    if (d.getMonth() === m) cell.classList.add('in');
-    if (n) cell.classList.add('marked');
-    if (key === todayKey) cell.classList.add('today');
-    if (n > 1) cell.appendChild(el('span', 'n', String(n)));
-    grid.appendChild(cell);
+  for (let i = 0; i < new Date(y, m, 1).getDay(); i++) grid.appendChild(el('span', 'cal-pad'));
+  for (let d = 1, n = new Date(y, m + 1, 0).getDate(); d <= n; d++) {
+    const key = dayKey(new Date(y, m, d));
+    const has = DEED_KINDS.filter((k) => kinds.has(key) && kinds.get(key).has(k));
+    const b = el('button', 'cal-day in');
+    b.type = 'button';
+    b.dataset.key = key;
+    b.append(el('span', 'cal-n', String(d)));
+    const dots = el('span', 'cal-dots');
+    for (const k of has) dots.append(el('i', `cal-dot is-${k}`));
+    b.append(dots);
+    if (has.length) b.classList.add('has');
+    if (key === todayKey) b.classList.add('today');
+    if (key > todayKey) { b.classList.add('future'); b.disabled = true; }
+    b.classList.toggle('sel', key === deedSel);
+    b.setAttribute('aria-pressed', String(key === deedSel));
+    b.setAttribute('aria-label', `${m + 1}月${d}日${has.length ? `：${has.map((k) => DEED_NAME[k]).join('、')}` : ''}`);
+    b.addEventListener('click', () => pickDay(key, true));
+    grid.appendChild(b);
   }
+}
+
+// 選的那一天做了什麼：有時刻的依先後，九日敬禮（只記了哪一天）放在最後
+function renderDeedDay() {
+  const box = $('#deed-day');
+  box.textContent = '';
+  if (!deedSel) {
+    box.append(el('p', 'deed-none', '這個月還沒有紀錄。'));
+    return;
+  }
+  const d = keyToDate(deedSel);
+  const head = el('h3', 'deed-day-h', `${d.getMonth() + 1}月${d.getDate()}日 ${WEEKDAY[d.getDay()]}`);
+  let lit = null;
+  try { lit = typeof lectionaryDay === 'function' ? lectionaryDay(deedSel) : null; } catch { lit = null; }
+  if (lit && lit.name) head.append(el('small', null, lit.name));
+  box.append(head);
+
+  const rows = [];
+  for (const x of monthDeeds) {
+    if (x.key !== deedSel) continue;
+    if (x.kind === 'prayer') {
+      const set = x.set;
+      const mystery = set && x.rec.mystery && set.mysterySets
+        ? (set.mysterySets.find((s) => s.id === x.rec.mystery) || {}).name : '';
+      rows.push({ kind: 'prayer', at: x.at, what: set ? set.title : '祈禱', sub: [mystery, x.rec.note].filter(Boolean).join(' · '),
+                  tag: x.rec.mode === 'offline' ? '補記' : '' });
+    } else if (x.kind === 'bible') {
+      for (const r of x.reads) rows.push({ kind: 'bible', at: r.at, what: readLabel(r), sub: r.title });
+    } else {
+      rows.push({ kind: 'novena', at: null, what: `${x.nov.name} 第${CN_N[x.nov.n - 1]}天`, sub: '' });
+    }
+  }
+  if (!rows.length) {
+    box.append(el('p', 'deed-none', deedSel === dayKey(new Date()) ? '今天還沒有紀錄。' : '這一天沒有紀錄。'));
+    return;
+  }
+  rows.sort((a, b) => (a.at && b.at ? a.at - b.at : a.at ? -1 : b.at ? 1 : 0));
+  const ul = el('ul', 'deed-list');
+  for (const r of rows) {
+    const li = el('li', `deed is-${r.kind}`);
+    li.dataset.kind = r.kind;
+    li.append(el('span', 'deed-dot'), el('span', 'deed-time', r.at ? fmtTime(r.at) : ''));
+    const what = el('span', 'deed-what', r.what);
+    if (r.sub) what.append(el('small', null, r.sub));
+    li.append(what);
+    if (r.tag) li.append(el('span', 'deed-tag', r.tag));
+    ul.append(li);
+  }
+  box.append(ul);
+}
+
+// 這個月與上個月：祈禱幾次、讀經幾天、九日敬禮幾天、有善功的日子
+function deedNumbers(month, y, m) {
+  const of = (k) => month.filter((x) => x.kind === k);
+  const prayers = of('prayer');
+  const bible = of('bible');
+  const novena = of('novena');
+  const ym = `${y}-${pad(m + 1)}-`;
+  return {
+    prayers: prayers.length,
+    bySet: SETS.map((s) => [s.short || s.title, prayers.filter((x) => x.flower === s.id).length]),
+    bibleDays: bible.length,
+    reads: bible.reduce((a, x) => a + x.reads.length, 0),
+    gospel: (typeof bibleGospelDays === 'function' ? bibleGospelDays() : []).filter((k) => k.startsWith(ym)).length,
+    novena: novena.length,
+    names: [...new Set(novena.map((x) => x.nov.name))],
+    days: new Set(month.map((x) => x.key)).size,
+  };
+}
+function renderDeedNums(all) {
+  const y = calMonth.getFullYear();
+  const m = calMonth.getMonth();
+  const prev = new Date(y, m - 1, 1);
+  const a = deedNumbers(monthDeeds, y, m);
+  const b = deedNumbers(deedsIn(all, prev.getFullYear(), prev.getMonth()), prev.getFullYear(), prev.getMonth());
+  const table = $('#deed-nums');
+  table.textContent = '';
+  const head = el('tr');
+  head.append(el('th', null, ''), el('th', null, `${m + 1}月`), el('th', null, `${prev.getMonth() + 1}月`));
+  const thead = el('thead');
+  thead.append(head);
+  table.append(thead);
+  const body = el('tbody');
+  // sub 是說明的幾小段，每一段不在中間斷行
+  const row = (kind, label, sub, mine, theirs) => {
+    const tr = el('tr', kind ? `is-${kind}` : 'deed-total');
+    const th = el('th');
+    if (kind) th.append(el('span', 'deed-dot'));
+    th.append(document.createTextNode(label));
+    if (sub.length) {
+      const small = el('small');
+      sub.forEach((t, i) => { if (i) small.append(' · '); small.append(el('span', null, t)); });
+      th.append(small);
+    }
+    tr.append(th, el('td', null, mine), el('td', null, theirs));
+    body.append(tr);
+  };
+  row('prayer', '祈禱', a.bySet.filter(([, n]) => n).map(([s, n]) => `${s} ${n}`), `${a.prayers} 次`, `${b.prayers} 次`);
+  row('bible', '讀經', a.bibleDays ? [`共 ${a.reads} 段`, ...(a.gospel ? [`今日福音 ${a.gospel} 天`] : [])] : [], `${a.bibleDays} 天`, `${b.bibleDays} 天`);
+  row('novena', '九日敬禮', a.names, `${a.novena} 天`, `${b.novena} 天`);
+  row(null, '有善功的日子', [], `${a.days} 天`, `${b.days} 天`);
+  table.append(body);
 }
 
 // 一列紀錄。補記的沒有實際用時，改標示來源。
@@ -1589,15 +1859,18 @@ function logRow(r, afterDelete) {
   return li;
 }
 
+// 祈禱紀錄（可以刪除）：先列最近的 20 筆，其餘按「顯示更早的」再列
+const LOG_FIRST = 20;
+let logShown = LOG_FIRST;
 function renderLog() {
   const list = $('#log');
   list.textContent = '';
-  const recent = [...records].sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 60);
+  const sorted = [...records].sort((a, b) => b.ts.localeCompare(a.ts));
+  const recent = sorted.slice(0, logShown);
   $('#log-empty').hidden = recent.length > 0;
   for (const r of recent) list.appendChild(logRow(r, renderHistory));
+  $('#log-more').hidden = sorted.length <= logShown;
 }
-
-const renderMonth = () => { renderBouquet(); renderCalendar(dayCounts()); };
 
 /* ── 設定 ─────────────────────────────────────────── */
 function applySettings() {
@@ -1625,7 +1898,7 @@ function renderSettings() {
     SETS.map((set) => {
       const m = (set.mysterySets || [])[0] || null;
       return `${set.short || set.title} ${buildSteps(set, m).length} 步`;
-    }).join('、') + `；另有讀經與今日福音、九日敬禮、修和聖事；聖像 ${IMAGES.length} 張。所有紀錄只存在此裝置，不會上傳。`;
+    }).join('、') + `；另有讀經與今日福音、九日敬禮、修和聖事，善功把祈禱、讀經、九日敬禮的紀錄放在一起；聖像 ${IMAGES.length} 張。所有紀錄只存在此裝置，不會上傳。`;
 
   if (navigator.storage && navigator.storage.persisted) {
     navigator.storage.persisted().then((ok) => {
@@ -2366,11 +2639,34 @@ function bind() {
     if (session && session.mode === 'guided') e.preventDefault();
   });
 
+  // 首頁上「善功」的小花：玫瑰、百合、九瓣紫花，三樣善功各一朵
+  const deedsIcon = $('#home-deeds-icon');
+  if (deedsIcon) {
+    const svg = svgEl('svg', { viewBox: '0 0 52 40' });
+    flowerDefs(svg, 'hd');
+    for (const [kind, x, y] of [['bible', 15, 23], ['novena', 37, 23], ['rosary', 26, 15]]) {
+      const g = svgEl('g');
+      const k = drawFlower(kind)(g, 'hd', 12.5, 2);
+      g.setAttribute('transform', `translate(${x} ${y}) scale(${k.toFixed(4)})`);
+      svg.appendChild(g);
+    }
+    deedsIcon.appendChild(svg);
+  }
+
   for (const btn of document.querySelectorAll('[data-go]')) {
     btn.addEventListener('click', () => {
       const target = btn.dataset.go;
       if (target === 'home') { history.back(); return; }
-      if (target === 'history') { calMonth = new Date(); renderHistory(); }
+      if (target === 'history') {
+        calMonth = new Date();
+        deedSel = null;
+        logShown = LOG_FIRST;
+        renderHistory();
+        // 九日敬禮的名稱在它的資料裡；還沒載入時先寫「九日敬禮」，載入後再畫一次
+        if (typeof novenaReady === 'function' && monthDeeds.some((x) => x.kind === 'novena' && !x.nov.named)) {
+          novenaReady().then(() => { if (current === 'history') renderMonth(); });
+        }
+      }
       if (target === 'settings') renderSettings();
       history.pushState({ view: target }, '');
       go(target);
@@ -2407,15 +2703,9 @@ function bind() {
 
   // 換月時固定用每月 1 號：31 號按「上個月」時，setMonth 會落在不存在的日子而跳回同一個月
   const shiftMonth = (n) => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + n, 1); renderMonth(); };
+  $('#log-more').addEventListener('click', () => { logShown += 40; renderLog(); });
   $('#cal-prev').addEventListener('click', () => shiftMonth(-1));
   $('#cal-next').addEventListener('click', () => shiftMonth(1));
-  $('#cal-toggle').addEventListener('click', () => {
-    const showCal = $('#cal').hidden;
-    $('#cal').hidden = !showCal;
-    $('#rose').hidden = showCal;
-    $('#rose-read').hidden = showCal;
-    $('#cal-toggle').textContent = showCal ? '看花束' : '看月曆';
-  });
 
   $('#set-mode').addEventListener('change', (e) => { settings.mode = e.target.value; saveSettings(); });
   $('#set-theme').addEventListener('change', (e) => { settings.theme = e.target.value; saveSettings(); applySettings(); });

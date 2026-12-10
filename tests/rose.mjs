@@ -1,4 +1,4 @@
-// 祈禱花束：一個月一束，唸一次開一朵。慈悲串經是白花，玫瑰經是紅玫瑰。
+// 善功花束：一個月一束，做一件善功開一朵。慈悲串經是白花，玫瑰經是紅玫瑰（讀經、九日敬禮的花另見 deeds.mjs）。
 import { BASE, launch } from './helpers.mjs';
 const ok = (l, p) => { console.log(`${p ? 'PASS' : 'FAIL ***'}  ${l}`); if (!p) failures++; };
 let failures = 0;
@@ -161,16 +161,9 @@ await page.waitForTimeout(250);
 ok('coming back restores this month', (await page.textContent('#cal-label')) === label);
 ok('and its flowers return', await page.locator(FLOWERS).count() === 62);
 
-// 月曆仍在，只是收起來
-ok('the calendar is tucked away by default', !(await page.isVisible('#cal')));
-await page.click('#cal-toggle');
-await page.waitForTimeout(200);
-ok('the toggle brings the calendar back', await page.isVisible('#cal'));
-ok('and the bouquet steps aside', !(await page.isVisible('#rose')));
-ok('the toggle now offers the bouquet back', (await page.textContent('#cal-toggle')).includes('花束'));
-await page.click('#cal-toggle');
-await page.waitForTimeout(200);
-ok('and back again', await page.isVisible('#rose') && !(await page.isVisible('#cal')));
+// 月曆就在花束下面，不必另外打開
+ok('the calendar sits below the bouquet, both shown at once',
+   await page.isVisible('#cal') && await page.isVisible('#rose') && !(await page.locator('#cal-toggle').count()));
 
 // ── 之前幾個月的花束襯在後面 ──
 const seedMonths = (spec) => page.evaluate((spec) => {

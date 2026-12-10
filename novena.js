@@ -49,7 +49,8 @@ const bodyEl = () => document.getElementById('novena-body');
 /* ── 儲存（localStorage） ─────────────────────────── */
 // 讀取時逐項檢查，壞掉的項目直接丟掉；永遠回傳形狀正確的物件
 // runs:   { "<id>": { start, days: { "1": 日期, … } } }   進行中的念誦
-// done:   [ { id, start, end, for } ]                        念完的紀錄，依完成日排序
+// done:   [ { id, start, end, for, days } ]                  念完的紀錄，依完成日排序；days 是九天各自的日期
+//                                                           （舊版沒有，善功頁就當作從開始那天起連續念）
 // intent: { "<id>": "為誰祈禱" }                              跨次念誦保留
 function cleanRun(id, r) {
   if (!validId(id) || !r || typeof r !== 'object' || !isDay(r.start) || !r.days || typeof r.days !== 'object') return null;
@@ -64,7 +65,17 @@ function cleanRun(id, r) {
 }
 function cleanDone(e) {
   if (!e || typeof e !== 'object' || !validId(e.id) || !isDay(e.start) || !isDay(e.end) || e.start > e.end) return null;
-  return { id: e.id, start: e.start, end: e.end, for: cleanText(e.for, MAX_TEXT) };
+  const out = { id: e.id, start: e.start, end: e.end, for: cleanText(e.for, MAX_TEXT) };
+  // 九天各自的日期：九天都要在，而且都落在開始與念完之間，才收
+  if (e.days && typeof e.days === 'object' && !Array.isArray(e.days)) {
+    const days = {};
+    for (let n = 1; n <= 9; n++) {
+      const v = e.days[String(n)];
+      if (isDay(v) && v >= e.start && v <= e.end) days[String(n)] = v;
+    }
+    if (Object.keys(days).length === 9) out.days = days;
+  }
+  return out;
 }
 const byEnd = (a, b) => (a.end < b.end ? -1 : a.end > b.end ? 1 : a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
 
@@ -267,7 +278,7 @@ function markDay(id, n) {
   run.days[String(n)] = today;
   let finished = false;
   if (doneCount(run) === 9) {
-    s.done.push({ id, start: run.start, end: today, for: s.intent[id] || '' });
+    s.done.push({ id, start: run.start, end: today, for: s.intent[id] || '', days: { ...run.days } });
     s.done.sort(byEnd);
     delete s.runs[id];
     finished = true;
@@ -332,11 +343,15 @@ function novenaImport(raw) {
   const before = JSON.stringify(s);
   const keyOf = (e) => `${e.id}|${e.start}|${e.end}`;
 
-  const have = new Set(s.done.map(keyOf));
+  const have = new Map(s.done.map((e) => [keyOf(e), e]));
   const incoming = Array.isArray(raw.done) ? raw.done.slice(0, MAX_DONE).map(cleanDone).filter(Boolean) : [];
   for (const e of incoming) {
-    if (have.has(keyOf(e))) continue;
-    have.add(keyOf(e));
+    const mine = have.get(keyOf(e));
+    if (mine) {
+      if (!mine.days && e.days) mine.days = e.days;   // 同一次念誦：本機的舊紀錄沒有逐日的日期，就補上
+      continue;
+    }
+    have.set(keyOf(e), e);
     s.done.push(e);
     added.done++;
   }
@@ -365,6 +380,34 @@ function novenaImport(raw) {
   renderNovenaHome();
   if (current === 'novena' && shown) paint(true);
   return added;
+}
+
+/* ── 善功頁 ───────────────────────────────────────── */
+// 念過的每一天一筆 { date, id, name, n }，進行中的與念完的都算。
+// 舊版念完的紀錄只有開始與念完的日期：當作從開始那天起一天念一天，第九天是念完那天。
+const keyAfter = (key, k) => {
+  const d = new Date(utcOf(key) + k * DAY_MS);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+};
+// named：找得到這個九日敬禮的名稱（資料還沒載入時是 false，名稱先寫「九日敬禮」）
+function novenaDeeds() {
+  const s = readStore();
+  const one = (id, date, n) => {
+    const nov = findNovena(id);
+    return { date, id, name: nov ? nov.name : '九日敬禮', named: !!nov, n };
+  };
+  const out = [];
+  for (const e of s.done) {
+    for (let n = 1; n <= 9; n++) {
+      let date = e.days ? e.days[String(n)] : n === 9 ? e.end : keyAfter(e.start, n - 1);
+      if (date > e.end) date = e.end;
+      out.push(one(e.id, date, n));
+    }
+  }
+  for (const [id, run] of Object.entries(s.runs)) {
+    for (const [k, date] of Object.entries(run.days)) out.push(one(id, date, Number(k)));
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.n - b.n));
 }
 
 /* ── 首頁的卡片 ───────────────────────────────────── */
@@ -991,6 +1034,6 @@ function start() {
   }
 }
 
-Object.assign(window, { novenaShow, renderNovenaHome, novenaExport, novenaImport, novenaReady, novenaPictures, novenaToday });
+Object.assign(window, { novenaShow, renderNovenaHome, novenaExport, novenaImport, novenaReady, novenaPictures, novenaToday, novenaDeeds });
 start();
 })();

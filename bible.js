@@ -67,7 +67,9 @@ function cleanLog(r) {
   if (typeof from !== 'string' || typeof to !== 'string' || !KEY_RE.test(from) || !KEY_RE.test(to)) return null;
   const t = Date.parse(at);
   if (Number.isNaN(t)) return null;
-  return { at: new Date(t).toISOString(), book, from, to, title: typeof title === 'string' ? title.slice(0, 80) : '' };
+  const out = { at: new Date(t).toISOString(), book, from, to, title: typeof title === 'string' ? title.slice(0, 80) : '' };
+  if (typeof r.day === 'string' && DAY_RE.test(r.day)) out.day = r.day;   // 每日福音的勾記下的：那是哪一天的福音
+  return out;
 }
 
 function cleanLast(raw) {
@@ -419,11 +421,38 @@ function refresh() {
   renderBibleHome();
 }
 
-function addLog(u) {
+// day：每日福音的勾才有，是哪一天的福音（取消那天的勾時，靠它找回這幾筆）
+function addLog(u, day) {
   const at = new Date().toISOString();
-  for (const r of u.ranges) prog.log.push({ at, book: u.book, from: r.from, to: r.to, title: u.title });
+  for (const r of u.ranges) {
+    const e = { at, book: u.book, from: r.from, to: r.to, title: u.title };
+    if (day) e.day = day;
+    prog.log.push(e);
+  }
   if (prog.log.length > LOG_MAX) prog.log.splice(0, prog.log.length - LOG_MAX);
 }
+
+// 善功頁用的讀經紀錄：同一下「讀完了」記的幾段（同一時刻、同一卷）併成一筆。
+// daily 是每日福音的那一天；舊版記的沒有標，同一天勾的、標題就是那天的名稱，也算。
+function bibleDeeds() {
+  const out = [];
+  let last = null;
+  for (const e of prog.log) {
+    const ref = labelRange(e.from, e.to);
+    if (last && last.at === e.at && last.book === e.book && last.title === e.title) { last.refs.push(ref); continue; }
+    let daily = e.day || null;
+    if (!daily && e.title) {
+      const k = dayKey(new Date(e.at));
+      const ld = prog.days.has(k) && typeof lectionaryDay === 'function' ? lectionaryDay(k) : null;
+      if (ld && ld.name === e.title) daily = k;
+    }
+    last = { at: e.at, book: e.book, title: e.title, refs: [ref], daily };
+    out.push(last);
+  }
+  return out.map((x) => ({ at: new Date(x.at), ref: `${ABBR[x.book]} ${x.refs.join('、')}`, title: x.title, daily: x.daily }));
+}
+// 勾過的每日福音是哪幾天
+const bibleGospelDays = () => [...prog.days.keys()];
 
 // u = { book, keys, ranges: [{from, to}], title, ref }
 function toggleUnit(u) {
@@ -1496,6 +1525,13 @@ const dailyUnit = (x) => ({
 });
 const dayRead = (key) => prog.days.has(key);
 
+// 取消某天的勾，那一下記的讀經紀錄也拿掉，善功裡就不會多一筆。
+// 舊版記的沒有標日期：同一天記的、同一卷同一段、標題是那天名稱的，才算是它。
+function dropDayLog(u, key) {
+  const same = (e) => e.book === u.book && e.title === u.title && u.ranges.some((r) => r.from === e.from && r.to === e.to);
+  prog.log = prog.log.filter((e) => !(e.day === key || (!e.day && same(e) && dayKey(new Date(e.at)) === key)));
+}
+
 /* 每日福音的「讀完了」是每天各自一個勾：預設沒勾，勾了只算那一天。
    勾的時候這幾節也算進讀經進度；取消時只拿掉那一下才新加的節，之前就讀過的照舊。 */
 function toggleDay(x, key) {
@@ -1504,12 +1540,13 @@ function toggleDay(x, key) {
   if (dayRead(key)) {
     for (const k of prog.days.get(key)) set.delete(k);
     prog.days.delete(key);
+    dropDayLog(u, key);
     toast(`已取消：${u.ref}`);
   } else {
     const added = u.keys.filter((k) => !set.has(k));
     for (const k of added) set.add(k);
     prog.days.set(key, added);
-    addLog(u);
+    addLog(u, key);
     toast(`已記下：${dayTitle(keyDate(key))}的福音`);
   }
   persist();
@@ -1961,6 +1998,6 @@ function start() {
   setTimeout(() => load().then(renderBibleHome, () => {}), 300);
 }
 
-Object.assign(window, { bibleShow, renderBibleHome, bibleExport, bibleImport, bibleToday });
+Object.assign(window, { bibleShow, renderBibleHome, bibleExport, bibleImport, bibleToday, bibleDeeds, bibleGospelDays });
 start();
 })();
