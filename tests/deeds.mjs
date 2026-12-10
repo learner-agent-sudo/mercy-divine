@@ -1,4 +1,4 @@
-// 善功頁：祈禱、讀經、九日敬禮放在一起（花束、月曆的小圓點、選的那一天、和上個月比的數字）
+// 善功頁：祈禱、讀經、九日敬禮放在一起（花束、月曆的格子、選的那一天、和上個月比的數字）
 import { BASE, launch } from './helpers.mjs';
 let failures = 0;
 const ok = (l, p) => { console.log(`${p ? 'PASS' : 'FAIL ***'}  ${l}`); if (!p) failures++; };
@@ -24,6 +24,7 @@ const atNow = () => new Date().toISOString();
 // 文字比對：忽略所有空白
 const norm = (s) => (s || '').replace(/\s+/g, '');
 const has = (s, needle) => norm(s).includes(norm(needle));
+const sorted = (a) => JSON.stringify([...a].sort());
 
 // ── 種資料：清空儲存，寫入指定的三個鍵，再重新載入 ──
 async function seedOn(pg, state) {
@@ -57,19 +58,26 @@ const goToMonth = async (y, m) => {
   }
 };
 
-// 月曆格子的狀態：小圓點種類、有無紀錄、是否選取、是否停用
+// 月曆格子的狀態：data-kinds（依 祈禱 讀經 九日敬禮 的順序）、data-count、+N、小圓盆裡的花、是否選取、是否停用
 const info = (k) => page.evaluate((k) => {
   const el = document.querySelector(`.cal-day[data-key="${k}"]`);
   if (!el) return null;
+  const plus = el.querySelector('.cal-plus');
+  const pot = el.querySelector('svg.cal-pot');
   return {
-    dots: [...el.querySelectorAll('.cal-dot')]
-      .flatMap((d) => [...d.classList].filter((c) => c.startsWith('is-')).map((c) => c.slice(3))).sort(),
+    raw: el.getAttribute('data-kinds'),
+    kinds: (el.getAttribute('data-kinds') || '').split(' ').filter(Boolean),
+    count: el.getAttribute('data-count'),
+    plus: plus ? plus.textContent.trim() : null,
+    wide: plus ? plus.classList.contains('is-wide') : false,
+    pot: pot ? [...pot.querySelectorAll('image[data-kind]')].map((i) => i.getAttribute('data-kind')) : null,
+    novena: el.classList.contains('is-novena-day'),
     has: el.classList.contains('has'),
     sel: el.classList.contains('sel'),
     disabled: el.disabled,
   };
 }, k);
-const dots = async (k) => (await info(k)).dots;
+const kindsOf = async (k) => ((await info(k)) || { kinds: [] }).kinds;
 const cell = (k) => page.locator(`.cal-day[data-key="${k}"]`);
 const clickDay = async (k) => { await cell(k).click(); await page.waitForTimeout(300); };
 const selKey = () => page.getAttribute('.cal-day.sel', 'data-key');
@@ -84,6 +92,15 @@ const deedRows = () => page.$$eval('#deed-day .deed', (els) => els.map((e) => ({
 const deedHead = async () => norm(await page.textContent('#deed-day .deed-day-h'));
 const deedText = async () => page.textContent('#deed-day');
 
+// 選的那一天的花盆：每朵花的種類與它 g 的 transform
+const deedPot = () => page.$$eval('#deed-day svg.deed-pot image[data-kind]', (els) => els.map((e) => ({
+  kind: e.getAttribute('data-kind'),
+  t: e.parentElement.getAttribute('transform') || '',
+})));
+// 選的那一天的checklist
+const tallyKinds = () => page.$$eval('#deed-day .deed-tally li', (els) => els.map((e) => e.dataset.kind));
+const tallyNames = () => page.$$eval('#deed-day .deed-tally li .deed-tally-name', (els) => els.map((e) => e.textContent.trim()));
+
 // 花束上的一朵花：先捲到看得見，再點中心
 const count = (sel) => page.locator(sel).count();
 const tap = async (sel) => {
@@ -94,10 +111,20 @@ const tap = async (sel) => {
   await page.waitForTimeout(250);
 };
 
-// 數字表
-const numRow = (cls) => page.locator(`#deed-nums tbody tr.${cls}`);
-const numTds = async (cls) => (await numRow(cls).locator('td').allTextContents()).map((s) => s.trim());
-const numSmall = async (cls) => (await numRow(cls).locator('th small').textContent()) || '';
+// 月份卡片（祈禱、讀經、九日敬禮）
+const cardKinds = () => page.$$eval('#deed-cards .deed-card', (els) => els.map((e) => e.dataset.kind));
+const cardInfo = (kind) => page.evaluate((kind) => {
+  const el = document.querySelector(`#deed-cards .deed-card[data-kind="${kind}"]`);
+  if (!el) return null;
+  const img = el.querySelector('img.deed-card-img');
+  return {
+    n: (el.querySelector('.deed-card-n') || {}).textContent || '',
+    sub: [...el.querySelectorAll('.deed-card-sub span')].map((s) => s.textContent),
+    prev: (el.querySelector('.deed-card-prev') || {}).textContent || '',
+    src: img ? img.getAttribute('src') || '' : '',
+    loaded: !!img && img.complete && img.naturalWidth > 0,
+  };
+}, kind);
 
 // 狀態快照（直接讀儲存）
 const stored = (k) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), k);
@@ -149,14 +176,17 @@ ok('the pill opens the 善功 page', await page.locator('#view-history.active').
 // ════════════════════════════════════════════
 // B. 這個月（剛打開時）
 // ════════════════════════════════════════════
-ok('stats are streak 1, 22 days, 26 total', JSON.stringify(await stats()) === JSON.stringify(['1', '22', '26']));
+ok('stats are streak 1, 22 days, 27 total', JSON.stringify(await stats()) === JSON.stringify(['1', '22', '27']));
 ok('the selected day is today', await selKey() === TODAY);
 const todayRows = await deedRows();
 ok('today has two rows: prayer first, novena last',
    todayRows.length === 2 && todayRows[0].kind === 'prayer' && has(todayRows[0].text, '救主慈悲串經')
    && todayRows[1].kind === 'novena' && has(todayRows[1].text, '聖母無玷始胎九日敬禮 第一天') && todayRows[1].time === '');
-const todayDots = await dots(TODAY);
-ok("today's cell has prayer and novena dots", JSON.stringify(todayDots) === JSON.stringify(['novena', 'prayer']));
+const todayCell = await info(TODAY);
+ok("today's cell: data-kinds 'prayer novena', data-count 2, +2",
+   todayCell.raw === 'prayer novena' && todayCell.count === '2' && todayCell.plus === '+2');
+ok("today's small pot has a chaplet and a novena flower",
+   sorted(todayCell.pot || []) === sorted(['chaplet', 'novena']));
 const tomorrow = key(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
 if (new Date(tomorrow).getMonth() === now.getMonth() && tomorrow.slice(0, 7) === TODAY.slice(0, 7)) {
   ok('a later day this month is disabled', (await info(tomorrow)).disabled === true);
@@ -170,29 +200,45 @@ if (new Date(tomorrow).getMonth() === now.getMonth() && tomorrow.slice(0, 7) ===
 await page.click('#cal-prev');
 await page.waitForTimeout(400);
 ok(`label shows the previous month (${PM} 月)`, new RegExp(`年${PM}月$`).test(await monthLabel()));
-ok('P flowers: 3 chaplet, 1 rosary, 2 bible, 9 novena',
+ok(`bouquet title reads ${PM} 月的花束`, norm(await page.textContent('#bq-title')) === norm(`${PM} 月的花束`));
+ok('P flowers: 3 chaplet, 1 rosary, 3 bible, 9 novena',
    await count(`${FLOWERS}.chaplet`) === 3 && await count(`${FLOWERS}.rosary`) === 1
-   && await count(`${FLOWERS}.bible`) === 2 && await count(`${FLOWERS}.novena`) === 9);
+   && await count(`${FLOWERS}.bible`) === 3 && await count(`${FLOWERS}.novena`) === 9);
 const legend = await page.textContent('#bq-legend');
-ok('legend lists 慈悲串經 3, 玫瑰經 1, 讀經 2, 九日敬禮 9, and 12 天',
-   ['慈悲串經 3', '玫瑰經 1', '讀經 2', '九日敬禮 9', '12 天'].every((s) => has(legend, s)));
+ok('legend lists 慈悲串經 3, 玫瑰經 1, 讀經 3, 九日敬禮 9, and 12 天',
+   ['慈悲串經 3', '玫瑰經 1', '讀經 3', '九日敬禮 9', '12 天'].every((s) => has(legend, s)));
+const legendOk = await page.evaluate(() => {
+  const keys = [...document.querySelectorAll('#bq-legend .bq-key')];
+  return keys.length > 0 && keys.every((k) => k.querySelector('img'));
+});
+ok('each legend count has a picture of its flower', legendOk);
+const flowerHrefs = await page.evaluate((sel) => [...document.querySelectorAll(sel)].map((f) =>
+  [...f.querySelectorAll('image')].map((i) => i.getAttribute('href') || i.getAttribute('xlink:href') || '')), FLOWERS);
+ok('every bouquet flower is a picture from images/flowers/',
+   flowerHrefs.length === 16 && flowerHrefs.every((hs) => hs.length > 0 && hs.every((h) => h.startsWith('images/flowers/'))));
 ok('P selects its last novena day (P18)', await selKey() === P(18));
 ok('and that day reads 煉靈九日敬禮 第九天', has(await deedText(), '煉靈九日敬禮 第九天'));
 
 // ════════════════════════════════════════════
-// D. 月曆的小圓點（P）
+// D. 月曆的格子（P）：data-kinds、data-count、+N、小圓盆
 // ════════════════════════════════════════════
-const sorted = (a) => JSON.stringify([...a].sort());
-ok('P3 has prayer and bible dots, no novena', sorted(await dots(P(3))) === sorted(['prayer', 'bible']));
-ok('P4 has a prayer dot only', sorted(await dots(P(4))) === sorted(['prayer']));
-ok('P5 has a bible dot only', sorted(await dots(P(5))) === sorted(['bible']));
-ok('P10 has prayer and novena dots', sorted(await dots(P(10))) === sorted(['prayer', 'novena']));
-ok('P11 has a novena dot only', sorted(await dots(P(11))) === sorted(['novena']));
+const i3 = await info(P(3));
+ok("P3: data-kinds 'prayer bible', count 4, no novena day", i3.raw === 'prayer bible' && i3.count === '4' && !i3.novena);
+ok('P3 small pot has 4 flowers: chaplet, bible, rosary',
+   (i3.pot || []).length === 4 && sorted(new Set(i3.pot)) === sorted(['chaplet', 'bible', 'rosary']));
+const i4 = await info(P(4));
+ok("P4: data-kinds 'prayer', count 1", i4.raw === 'prayer' && i4.count === '1');
+const i5 = await info(P(5));
+ok("P5: data-kinds 'bible', count 1", i5.raw === 'bible' && i5.count === '1');
+const i10 = await info(P(10));
+ok("P10: data-kinds 'prayer novena', count 2, novena day", i10.raw === 'prayer novena' && i10.count === '2' && i10.novena);
+const i11 = await info(P(11));
+ok("P11: data-kinds 'novena', count 1, novena day", i11.raw === 'novena' && i11.count === '1' && i11.novena);
 const p19 = await info(P(19));
-ok('P19 has no dots and no has class', p19.dots.length === 0 && !p19.has);
+ok('P19 has no has class, no data-kinds, no +N, no small pot', !p19.has && !p19.raw && !p19.plus && !p19.pot);
 
 // ════════════════════════════════════════════
-// E. 點 P3：四列、時間順序、補記
+// E. 點 P3：四列、時間順序、補記；今天的花與checklist
 // ════════════════════════════════════════════
 await clickDay(P(3));
 ok(`P3 heading starts with ${PM}月3日`, (await deedHead()).startsWith(norm(`${PM}月3日`)));
@@ -206,6 +252,12 @@ ok('row 2 is 8:30 with the two Mt passages', r3[2] && r3[2].time.includes('8:30'
 ok('row 3 is 9:00 rosary, sorrowful mysteries, note, marked 補記',
    r3[3] && r3[3].time.includes('9:00') && has(r3[3].text, '玫瑰經') && has(r3[3].text, '痛苦五端')
    && has(r3[3].text, '為病人') && r3[3].tag === '補記');
+ok('P3 says 4 朵花', norm(await page.textContent('#deed-day .deed-day-n')) === norm('4 朵花'));
+ok('P3 checklist is rosary, chaplet, bible in that order',
+   JSON.stringify(await tallyKinds()) === JSON.stringify(['rosary', 'chaplet', 'bible']));
+ok('P3 checklist names: 玫瑰經 × 1, 慈悲串經 × 1, 讀經 × 2',
+   JSON.stringify((await tallyNames()).map(norm)) === JSON.stringify(['玫瑰經×1', '慈悲串經×1', '讀經×2'].map(norm)));
+ok('P3 big pot has 4 flowers', (await deedPot()).length === 4);
 
 // ════════════════════════════════════════════
 // F. 點 P5、P11、P19
@@ -218,30 +270,53 @@ await clickDay(P(11));
 const r11 = await deedRows();
 ok('P11 has one novena row 煉靈九日敬禮 第二天 with no time',
    r11.length === 1 && r11[0].kind === 'novena' && has(r11[0].text, '煉靈九日敬禮 第二天') && r11[0].time === '');
+ok('P11 checklist novena line says 煉靈九日敬禮 第二天', await page.evaluate(() => {
+  const li = document.querySelector('#deed-day .deed-tally li[data-kind="novena"]');
+  return !!li && (li.querySelector('small') || {}).textContent.includes('煉靈九日敬禮 第二天');
+}));
 await clickDay(P(19));
 ok('P19 says the day is empty', has(await deedText(), '這一天沒有紀錄。'));
+ok('P19 has no big pot', await page.locator('#deed-day svg.deed-pot').count() === 0);
 
 // ════════════════════════════════════════════
-// G. 數字表：這個月 vs 上個月
+// G. 月份卡片：這個月 vs 上個月
 // ════════════════════════════════════════════
-const thead = (await page.$$eval('#deed-nums thead th', (ths) => ths.map((t) => t.textContent.trim())));
-ok('table header is ["", this month, previous month]', JSON.stringify(thead) === JSON.stringify(['', `${PM}月`, `${QM}月`]));
-ok('prayer row: 4 次 vs 0 次', JSON.stringify(await numTds('is-prayer')) === JSON.stringify(['4 次', '0 次']));
-ok('prayer row breaks down by set', has(await numSmall('is-prayer'), '慈悲串經 3 · 玫瑰經 1'));
-ok('bible row: 2 天 vs 0 天', JSON.stringify(await numTds('is-bible')) === JSON.stringify(['2 天', '0 天']));
-ok('bible row: 3 段 and 2 gospel days', has(await numSmall('is-bible'), '共 3 段') && has(await numSmall('is-bible'), '今日福音 2 天'));
-ok('novena row: 9 天 vs 9 天, named', JSON.stringify(await numTds('is-novena')) === JSON.stringify(['9 天', '9 天'])
-   && has(await numSmall('is-novena'), '煉靈九日敬禮'));
-ok('total row: 12 天 vs 9 天', JSON.stringify(await numTds('deed-total')) === JSON.stringify(['12 天', '9 天']));
+ok('cards are in order chaplet, rosary, bible, novena',
+   JSON.stringify(await cardKinds()) === JSON.stringify(['chaplet', 'rosary', 'bible', 'novena']));
+await page.waitForFunction(() => [...document.querySelectorAll('#deed-cards .deed-card img')]
+  .every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 5000 }).catch(() => {});
+const cc = await cardInfo('chaplet');
+ok('chaplet card: 3 次, previous month 0 次', norm(cc.n) === norm('3 次') && norm(cc.prev) === norm(`${QM}月 0 次`));
+const cr = await cardInfo('rosary');
+ok('rosary card: 1 次, previous month 0 次', norm(cr.n) === norm('1 次') && norm(cr.prev) === norm(`${QM}月 0 次`));
+const cb = await cardInfo('bible');
+ok('bible card: 3 次, days 2 天 and 今日福音 2 天, previous month 0 次',
+   norm(cb.n) === norm('3 次') && JSON.stringify(cb.sub.map(norm)) === JSON.stringify(['2 天', '今日福音 2 天'].map(norm))
+   && norm(cb.prev) === norm(`${QM}月 0 次`));
+const cn = await cardInfo('novena');
+ok('novena card: 9 天, named 煉靈 (the card title already says 九日敬禮), previous month 9 天',
+   norm(cn.n) === norm('9 天') && JSON.stringify(cn.sub.map(norm)) === JSON.stringify(['煉靈'].map(norm))
+   && norm(cn.prev) === norm(`${QM}月 9 天`));
+for (const kind of ['chaplet', 'rosary', 'bible', 'novena']) {
+  const c = await cardInfo(kind);
+  ok(`${kind} card picture is ${kind}-whole.webp and has loaded`, c.src.endsWith(`${kind}-whole.webp`) && c.loaded);
+}
+ok(`total reads ${PM}月共開了 16 朵花`, norm(await page.textContent('#deed-total b')) === norm(`${PM}月共開了 16 朵花`));
+ok('total includes 12 天有善功', has(await page.textContent('#deed-total'), '12 天有善功'));
+ok(`total small reads ${QM}月 9 朵 · 9 天`, norm(await page.textContent('#deed-total small')) === norm(`${QM}月 9 朵 · 9 天`));
 
 // ════════════════════════════════════════════
 // H. 點花：讀經、九日敬禮
 // ════════════════════════════════════════════
 await tap(`${FLOWERS}.bible[data-nth="1"]`);
-const readBible = await page.textContent('#rose-read');
-ok('tapping the first bible flower reads 讀經第 1 天 with 瑪 5:1-12 and 今日福音',
-   has(readBible, '讀經第 1 天') && has(readBible, '瑪 5:1-12') && has(readBible, '今日福音'));
+const readBible1 = await page.textContent('#rose-read');
+ok('tapping the first bible flower reads 讀經第 1 次 at 8:00 with 瑪 5:1-12 and 真福八端',
+   has(readBible1, '讀經第 1 次') && has(readBible1, '8:00') && has(readBible1, '瑪 5:1-12') && has(readBible1, '（真福八端）'));
 ok('and selects P3', await selKey() === P(3));
+await tap(`${FLOWERS}.bible[data-nth="2"]`);
+const readBible2 = await page.textContent('#rose-read');
+ok('tapping the second bible flower reads 讀經第 2 次 with the daily gospel passages',
+   has(readBible2, '讀經第 2 次') && has(readBible2, '今日福音 瑪 9:35-10:1、10:6-8'));
 await tap(`${FLOWERS}.novena[data-nth="2"]`);
 ok('tapping the second novena flower reads 煉靈九日敬禮第二天', has(await page.textContent('#rose-read'), '煉靈九日敬禮第二天'));
 ok('and selects P11', await selKey() === P(11));
@@ -251,10 +326,10 @@ ok('and selects P11', await selKey() === P(11));
 // ════════════════════════════════════════════
 await goToMonth(qm.getFullYear(), QM);
 ok('Q has 9 novena flowers', await count(`${FLOWERS}.novena`) === 9);
-let qDotsOk = true;
-for (let d = 5; d <= 13; d++) if (!(await dots(Q(d))).includes('novena')) qDotsOk = false;
-ok('Q5 through Q13 each have a novena dot', qDotsOk);
-ok('Q14 has no novena dot', !(await dots(Q(14))).includes('novena'));
+let qNovenaOk = true;
+for (let d = 5; d <= 13; d++) if (!(await kindsOf(Q(d))).includes('novena')) qNovenaOk = false;
+ok('Q5 through Q13 each have novena in data-kinds', qNovenaOk);
+ok('Q14 has no novena in data-kinds', !(await kindsOf(Q(14))).includes('novena'));
 await clickDay(Q(13));
 ok('Q13 reads 天主聖神九日敬禮 第九天', has(await deedText(), '天主聖神九日敬禮 第九天'));
 
@@ -272,7 +347,7 @@ ok('the stored spirit entry now has exactly the imported days',
 await goHome();
 await openDeeds();
 await goToMonth(qm.getFullYear(), QM);
-ok('after import, Q6 has no novena dot', !(await dots(Q(6))).includes('novena'));
+ok('after import, Q6 has no novena in data-kinds', !(await kindsOf(Q(6))).includes('novena'));
 await clickDay(Q(13));
 const rq13 = await deedRows();
 ok('after import, Q13 shows two novena rows: 第八天 and 第九天',
@@ -289,7 +364,8 @@ ok('the stored auxilium entry has no days property', au && au.days === undefined
 await goHome();
 await openDeeds();
 await goToMonth(qm.getFullYear(), QM);
-ok('Q20 and Q21 have novena dots for auxilium', (await dots(Q(20))).includes('novena') && (await dots(Q(21))).includes('novena'));
+ok('Q20 and Q21 have novena in data-kinds for auxilium',
+   (await kindsOf(Q(20))).includes('novena') && (await kindsOf(Q(21))).includes('novena'));
 
 // ════════════════════════════════════════════
 // K. 備份：匯出的內容
@@ -317,7 +393,7 @@ await page.click('#bible-back');
 await page.waitForSelector('#view-home.active');
 await openDeeds();
 await clickDay(TODAY);
-ok("today's cell has a bible dot", (await dots(TODAY)).includes('bible'));
+ok("today's cell has bible in data-kinds", (await kindsOf(TODAY)).includes('bible'));
 ok("today's reading shows 今日福音", has(await deedText(), '今日福音'));
 
 await goHome();
@@ -333,7 +409,7 @@ await page.click('#bible-back');
 await page.waitForSelector('#view-home.active');
 await openDeeds();
 await clickDay(TODAY);
-ok("after unticking, today's cell has no bible dot", !(await dots(TODAY)).includes('bible'));
+ok("after unticking, today's cell has no bible in data-kinds", !(await kindsOf(TODAY)).includes('bible'));
 
 // ════════════════════════════════════════════
 // M. 祈禱紀錄：一次 20 筆，按「顯示更早的」再加
@@ -349,6 +425,61 @@ await page.click('#log-more');
 await page.waitForTimeout(300);
 ok('after more, all 25 show and the button is gone',
    await count('#log li') === 25 && !(await page.locator('#log-more').isVisible()));
+
+// ════════════════════════════════════════════
+// P. 花很多的一天：月曆的小圓盆只放五朵；選了那天，大圓盆放十六朵，其餘用文字說明
+// ════════════════════════════════════════════
+await seed({ 'mercy.records.v1': Array.from({ length: 18 }, (_, i) => ({
+  id: `p2-${i}`, ts: atP(2, 7, i), mode: 'guided', secs: 600, note: '', set: 'chaplet', mystery: null,
+})) });
+await openDeeds();
+await goToMonth(pm.getFullYear(), PM);
+const i2 = await info(P(2));
+ok('P2 .cal-plus reads +18 and is wide', i2.plus === '+18' && i2.wide);
+ok('P2 small pot has exactly 5 flowers', (i2.pot || []).length === 5);
+await clickDay(P(2));
+ok('P2 big pot has 16 flowers', (await deedPot()).length === 16);
+ok('and says 花盆裡放了 16 朵，這一天共 18 朵。',
+   norm(await page.textContent('#deed-day .deed-more')) === norm('花盆裡放了 16 朵，這一天共 18 朵。'));
+ok('the checklist is one line: 慈悲串經 × 18',
+   JSON.stringify(await tallyKinds()) === JSON.stringify(['chaplet'])
+   && JSON.stringify((await tallyNames()).map(norm)) === JSON.stringify([norm('慈悲串經 × 18')]));
+
+// ════════════════════════════════════════════
+// Q. 整齊的花盆：同一天的花依種類排好，九日敬禮在正中
+// ════════════════════════════════════════════
+await seed({
+  'mercy.records.v1': [
+    { id: 'q20-c1', ts: atP(20, 7, 0), mode: 'guided', secs: 600, note: '', set: 'chaplet', mystery: null },
+    { id: 'q20-c2', ts: atP(20, 7, 30), mode: 'guided', secs: 600, note: '', set: 'chaplet', mystery: null },
+    { id: 'q20-r1', ts: atP(20, 20, 0), mode: 'guided', secs: 600, note: '', set: 'rosary', mystery: 'joyful' },
+    { id: 'q20-r2', ts: atP(20, 20, 30), mode: 'guided', secs: 600, note: '', set: 'rosary', mystery: 'joyful' },
+    { id: 'q20-r3', ts: atP(20, 21, 0), mode: 'guided', secs: 600, note: '', set: 'rosary', mystery: 'joyful' },
+  ],
+  'mercy.bible.v1': {
+    read: {}, last: null, days: {},
+    log: [
+      { at: atP(20, 8, 0), book: 'mat', from: '1:1', to: '1:5', title: '' },
+      { at: atP(20, 9, 0), book: 'mat', from: '1:6', to: '1:10', title: '' },
+      { at: atP(20, 10, 0), book: 'mat', from: '1:11', to: '1:15', title: '' },
+    ],
+  },
+  'mercy.novena.v1': { intent: {}, runs: { auxilium: { start: P(20), days: { 1: P(20) } } }, done: [] },
+});
+await openDeeds();
+await goToMonth(pm.getFullYear(), PM);
+await clickDay(P(20));
+ok('P20 says 9 朵花', norm(await page.textContent('#deed-day .deed-day-n')) === norm('9 朵花'));
+const pot20 = await deedPot();
+ok('the pot kinds in order: novena, chaplet ×2, bible ×3, rosary ×3',
+   JSON.stringify(pot20.map((p) => p.kind)) === JSON.stringify(
+     ['novena', 'chaplet', 'chaplet', 'bible', 'bible', 'bible', 'rosary', 'rosary', 'rosary']));
+const xOf = (t) => Number((t.match(/translate\(\s*([-\d.]+)/) || [])[1]);
+const novenaFlower = pot20.find((p) => p.kind === 'novena');
+ok('the novena sits in the centre (translate x 60)', !!novenaFlower && novenaFlower.t.startsWith('translate(60'));
+const chaplets = pot20.filter((p) => p.kind === 'chaplet');
+ok('the first chaplet is left of centre, the second right',
+   chaplets.length === 2 && xOf(chaplets[0].t) < 60 && xOf(chaplets[1].t) > 60);
 
 // ════════════════════════════════════════════
 // N. 什麼都沒有

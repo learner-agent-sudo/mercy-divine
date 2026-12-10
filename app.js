@@ -1798,7 +1798,7 @@ function renderDeedCards(all) {
     const text = el('div', 'deed-card-text');
     text.append(el('b', 'deed-card-name', name), el('span', 'deed-card-n', `${mine.length} ${unit}`));
     const sub = kind === 'bible' && mine.length ? [`${days(mine)} 天`, ...(gospel ? [`今日福音 ${gospel} 天`] : [])]
-      : kind === 'novena' ? [...new Set(mine.map((x) => x.nov.name))] : [];
+      : kind === 'novena' ? [...new Set(mine.map((x) => x.nov.name.replace(/九日敬禮$/, '') || x.nov.name))] : [];   // 卡片的標題已經是九日敬禮，只寫是哪一個
     if (sub.length) {
       const small = el('small', 'deed-card-sub');
       for (const t of sub) small.append(el('span', null, t));

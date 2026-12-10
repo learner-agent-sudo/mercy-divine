@@ -497,7 +497,7 @@ img { max-width: 100%; height: auto; display: block; }
 .deed-tally { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; }
 .deed-tally li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .22rem 0; font-size: .92rem; }
 .deed-tally small { flex-basis: 100%; padding-left: 1.5rem; color: var(--muted); font-size: .76rem; line-height: 1.45; }
-.deed-tally small span { word-break: keep-all; }
+.deed-tally small span { word-break: keep-all; overflow-wrap: anywhere; }
 .deed-tally-name { white-space: nowrap; }
 /* 窄的手機：花盆小一點，右邊的清單才放得下 */
 @media (max-width: 380px) {
@@ -536,7 +536,7 @@ img { max-width: 100%; height: auto; display: block; }
 .deed-card-name { font-size: .86rem; letter-spacing: .04em; }
 .deed-card-n { font-size: 1.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .deed-card-sub { font-size: .72rem; color: var(--muted); }
-.deed-card-sub span { display: block; word-break: keep-all; }
+.deed-card-sub span { display: block; word-break: keep-all; overflow-wrap: anywhere; }
 .deed-card-prev { font-size: .72rem; color: var(--muted); }
 .deed-total {
   margin: 0 0 1.5rem; text-align: center; font-size: .86rem; color: var(--muted);

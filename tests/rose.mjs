@@ -41,11 +41,14 @@ ok('the rosary flowers are the roses', await page.locator(`${FLOWERS}.rosary`).c
 
 const drawn = await page.evaluate((sel) => [...document.querySelectorAll(sel)].map((el) => ({
   set: el.dataset.set, nth: Number(el.dataset.nth), day: Number(el.dataset.day),
-  petals: el.querySelectorAll('path').length,
+  hrefs: [...el.querySelectorAll('image')].map((i) => i.getAttribute('href') || i.getAttribute('xlink:href') || ''),
 })), FLOWERS);
-ok('the two flowers are drawn differently, not just recoloured',
-   new Set(drawn.filter((f) => f.set === 'rosary').map((f) => f.petals)).size === 1
-   && drawn.find((f) => f.set === 'rosary').petals > drawn.find((f) => f.set === 'chaplet').petals);
+ok('every rosary flower is its rosary picture',
+   drawn.filter((f) => f.set === 'rosary').length === 3
+   && drawn.filter((f) => f.set === 'rosary').every((f) => f.hrefs.some((h) => h.endsWith('rosary.webp'))));
+ok('every chaplet flower is its chaplet picture',
+   drawn.filter((f) => f.set === 'chaplet').length === 6
+   && drawn.filter((f) => f.set === 'chaplet').every((f) => f.hrefs.some((h) => h.endsWith('chaplet.webp'))));
 ok('each prayer is numbered within its own prayer',
    drawn.filter((f) => f.set === 'chaplet').map((f) => f.nth).sort((a, b) => a - b).join() === '1,2,3,4,5,6'
    && drawn.filter((f) => f.set === 'rosary').map((f) => f.nth).sort((a, b) => a - b).join() === '1,2,3');
@@ -69,13 +72,15 @@ const legend = await page.textContent('#bq-legend');
 ok('the legend counts each prayer', legend.includes('慈悲串經 6') && legend.includes('玫瑰經 3'));
 ok('and the days either was prayed', legend.includes('4 天'));
 ok('each count carries a picture of its flower',
-   await page.locator('#bq-legend .bq-key[data-set="chaplet"] svg').count() === 1
-   && await page.locator('#bq-legend .bq-key[data-set="rosary"] svg').count() === 1);
+   await page.locator('#bq-legend .bq-key[data-set="chaplet"] img').count() === 1
+   && await page.locator('#bq-legend .bq-key[data-set="rosary"] img').count() === 1);
 ok('the line below invites a tap', (await page.textContent('#rose-read')).includes('輕觸一朵花'));
 
 // ── 輕觸 ──
 const tapFlower = async (sel) => {
-  const b = await page.locator(sel).first().boundingBox();
+  const loc = page.locator(sel).first();
+  await loc.scrollIntoViewIfNeeded();
+  const b = await loc.boundingBox();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   await page.waitForTimeout(200);
 };
@@ -113,6 +118,7 @@ ok('a day with no intention still reads cleanly', await page.evaluate(() => {
 }));
 
 // 點到花束外面：放下
+await page.locator('#rose .bouquet').scrollIntoViewIfNeeded();
 const svgBox = await page.locator('#rose .bouquet').boundingBox();
 await page.mouse.click(svgBox.x + 6, svgBox.y + 6);
 await page.waitForTimeout(200);
@@ -162,7 +168,7 @@ ok('coming back restores this month', (await page.textContent('#cal-label')) ===
 ok('and its flowers return', await page.locator(FLOWERS).count() === 62);
 
 // 月曆就在花束下面，不必另外打開
-ok('the calendar sits below the bouquet, both shown at once',
+ok('the calendar and the bouquet are both shown',
    await page.isVisible('#cal') && await page.isVisible('#rose') && !(await page.locator('#cal-toggle').count()));
 
 // ── 之前幾個月的花束襯在後面 ──
@@ -191,6 +197,7 @@ ok('and says the earlier bouquets are behind it',
 ok('the earlier bouquets carry their month names', await page.locator('#rose .bq-past-label').count() === 2);
 ok('no earlier flower can be read', await page.locator('#rose .bq-past .flower').count() === 0);
 
+await page.locator('#rose .bq-past').first().scrollIntoViewIfNeeded();
 const pastBox = await page.locator('#rose .bq-past').first().boundingBox();
 const pastM = Number(await page.locator('#rose .bq-past').first().getAttribute('data-m'));
 await page.mouse.click(pastBox.x + pastBox.width / 2, pastBox.y + pastBox.height / 2);
