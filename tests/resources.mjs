@@ -158,16 +158,61 @@ ok('3 瑪竇第一章：有 claret-mat 的網址（與 data/resources.json 完�
   cl.some((l) => l.href === claretMatUrl));
 ok('3 瑪竇第一章：沒有馬爾谷的自己加的連結', !cl.some((l) => l.href === MARK_URL));
 
-// 瑪竇第五章：每一段直接連到網站上那一段的第一節（/shengjing-zh/瑪竇福音-51/ 之類），一段一個
+// 瑪竇第五章：每一段直接連到網站上那一段的第一節（/shengjing-zh/瑪竇福音51/ 之類），一段一個
 await goHub('books');
 await page.click('.bible-book[data-book="mat"]');
 await page.waitForSelector('.ch-btn[data-c="5"]');
 await page.click('.ch-btn[data-c="5"]');
 await page.waitForSelector('.res-passages');
 const claret = res.links.find((l) => l.passage);
-const verseUrl = (b, c, v) => claret.passage.replace('{book}', encodeURIComponent(claret.passageBooks[b])).replace('{c}{v}', `${c}${v}`);
+// clash：章節數字接在一起撞號的次數（見 data/resources.json 的 passageClash）
+const verseUrl = (b, c, v, clash = 0) => claret.passage.replace('{book}', encodeURIComponent(claret.passageBooks[b]))
+  .replace('{c}{v}', `${c}${v}${clash > 0 ? claret.passageClash.replace('{n}', clash + 1) : ''}`);
+// 撞號的次數用讀經的經文檔算：同一支解析程式（頁面上的 parseBook）切章節，再數比這一節章數小、數字接起來一樣的節
+const BOOK_FILES = { mat: 'matthew', mrk: 'mark', luk: 'luke', jhn: 'john', act: 'acts' };
+const bookCache = {};
+async function chaptersOf(b) {
+  if (!bookCache[b]) {
+    bookCache[b] = await page.evaluate(async (f) => parseBook(await (await fetch(f)).text()).chapters, `bible/${BOOK_FILES[b]}.md`);
+  }
+  return bookCache[b];
+}
+function clashIn(chapters, c, v) {
+  const s = `${c}${v}`;
+  let n = 0;
+  for (let i = 1; i < s.length; i++) {
+    const c2 = Number(s.slice(0, i));
+    const v2s = s.slice(i);
+    if (v2s.startsWith('0') || c2 >= c) continue;
+    const list = chapters[c2];
+    if (list && list.length && Number(v2s) <= (list[list.length - 1].to || list[list.length - 1].v)) n++;
+  }
+  return n;
+}
+const clashOf = async (b, c, v) => clashIn(await chaptersOf(b), c, v);
+// 進到某一卷某一章，等指定的元素出來（預設是逐段的連結）
+async function openChapter(book, c, wait = '.res-passages') {
+  await goHub('books');
+  await page.click(`.bible-book[data-book="${book}"]`);
+  await page.waitForSelector(`.ch-btn[data-c="${c}"]`);
+  await page.click(`.ch-btn[data-c="${c}"]`);
+  await page.waitForSelector(wait);
+}
+const passageLinks = () => page.$$eval('.res-passage', (as) =>
+  as.map((a) => ({ href: a.getAttribute('href'), title: a.querySelector('.res-title').textContent })));
+// 每一段的網址都要等於「章與節 + 撞號次數」算出來的網址
+async function checkClash(tag, list, book) {
+  for (const p of list) {
+    const m = p.title.match(/^(\d+):(\d+)/);
+    const label = `${tag}：${p.title.split(' ')[0]} 的網址與讀經文算出的撞號一致`;
+    if (!m) { ok(label, false); continue; }
+    const c = Number(m[1]);
+    const v = Number(m[2]);
+    ok(label, p.href === verseUrl(book, c, v, await clashOf(book, c, v)));
+  }
+}
 const pas = await page.$$eval('.res-passage', (as) => as.map((a) => ({ href: a.getAttribute('href'), text: a.querySelector('.res-title').textContent })));
-ok('3 瑪竇第五章：逐段的連結，第一段是 5:1-12 真福八端，連到 瑪竇福音-51',
+ok('3 瑪竇第五章：逐段的連結，第一段是 5:1-12 真福八端，連到 瑪竇福音51',
   pas.length >= 3 && pas[0].text === '5:1-12 真福八端' && pas[0].href === verseUrl('mat', 5, 1));
 ok('3 瑪竇第五章：每一段的連結都不同，都在 /shengjing-zh/ 下', new Set(pas.map((x) => x.href)).size === pas.length
   && pas.every((x) => x.href.startsWith('https://www.bibleclaret.com/shengjing-zh/')));
@@ -190,8 +235,53 @@ ok(`3 今日福音：六位數字是今天的 MMDDYY（${mmddyy}）`,
 const todayPas = await page.$$eval('.res-passage', (as) => as.map((a) => a.getAttribute('href')));
 const firstVerse = await page.$eval('.bible-day-text .v[data-key]', (e) => e.dataset.key);
 const todayBook = await page.evaluate(() => lectionaryDay(new Date()).gospel.book);
-ok(`3 今日福音：一個連結直接到今天經文的第一節（${firstVerse}）`, todayPas.length === 1
-  && todayPas[0] === verseUrl(todayBook, ...firstVerse.split(':').map(Number)));
+const [todayC, todayV] = firstVerse.split(':').map(Number);
+if (todayBook === 'mrk') {
+  // 馬爾谷沒有逐段的連結，今日福音下面也就沒有
+  ok(`3 今日福音是馬爾谷（${firstVerse}）：沒有逐段的連結`, todayPas.length === 0);
+} else {
+  const todayClash = await clashOf(todayBook, todayC, todayV);
+  ok(`3 今日福音：一個連結直接到今天經文的第一節（${firstVerse}）`, todayPas.length === 1
+    && todayPas[0] === verseUrl(todayBook, todayC, todayV, todayClash));
+}
+
+/* ───────────── 3b. 章末逐段連結的撞號（瑪竇十一、路加十二、若望二十一、馬爾谷一） ───────────── */
+
+// 瑪竇第十一章：11:1 接成 111，和 1:11 一樣，所以是 111-2；11:16 接成 1116，1:116 不存在，沒有撞號
+await openChapter('mat', 11);
+const m11 = await passageLinks();
+const p111 = m11.find((p) => p.title.startsWith('11:1-6'));
+ok('3 瑪竇第十一章：11:1-6 的網址是 瑪竇福音111-2',
+  !!p111 && p111.href === verseUrl('mat', 11, 1, 1) && decodeURIComponent(p111.href).endsWith('/shengjing-zh/瑪竇福音111-2/'));
+const p1116 = m11.find((p) => p.title.startsWith('11:16'));
+ok('3 瑪竇第十一章：11:16 的網址是 瑪竇福音1116',
+  !!p1116 && p1116.href === verseUrl('mat', 11, 16, 0) && decodeURIComponent(p1116.href).endsWith('/shengjing-zh/瑪竇福音1116/'));
+ok('3 瑪竇第十一章：每一段的網址書名後面沒有減號',
+  m11.length > 0 && m11.every((p) => /\/shengjing-zh\/瑪竇福音\d+(-\d+)?\/$/.test(decodeURIComponent(p.href))));
+await checkClash('3 瑪竇第十一章', m11, 'mat');
+
+// 路加第十二章：12:1 接成 121，和 1:21 一樣，所以是 -121-2
+await openChapter('luk', 12);
+const l12 = await passageLinks();
+ok('3 路加第十二章：第一段是 12:1-，網址是 路加福音-121-2',
+  l12.length > 0 && l12[0].title.startsWith('12:1-') && decodeURIComponent(l12[0].href).endsWith('/shengjing-zh/路加福音-121-2/'));
+ok('3 路加第十二章：每一段的網址書名後面有減號',
+  l12.length > 0 && l12.every((p) => /\/shengjing-zh\/路加福音-\d+(-\d+)?\/$/.test(decodeURIComponent(p.href))));
+await checkClash('3 路加第十二章', l12, 'luk');
+
+// 若望第二十一章：21:1 接成 211，和 2:11 一樣，所以是 -211-2
+await openChapter('jhn', 21);
+const j21 = await passageLinks();
+ok('3 若望第二十一章：第一段的網址是 若望福音-211-2',
+  j21.length > 0 && decodeURIComponent(j21[0].href).endsWith('/shengjing-zh/若望福音-211-2/'));
+await checkClash('3 若望第二十一章', j21, 'jhn');
+
+// 馬爾谷第一章：馬爾谷沒有逐段的連結，章末只剩評論
+await openChapter('mrk', 1, 'section.res-ctx');
+ok('3 馬爾谷第一章：沒有逐段的連結（.res-passage 是 0）', (await page.locator('.res-passage').count()) === 0);
+const markCtx = await ctxLinks();
+const markComm = res.links.find((l) => l.id === 'claret-mrk').url;
+ok('3 馬爾谷第一章：章末仍有馬爾谷的評論連結（claret-mrk）', markCtx.some((l) => l.href === markComm));
 
 /* ───────────── 4. 刪除 ───────────── */
 
