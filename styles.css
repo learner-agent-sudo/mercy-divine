@@ -1538,5 +1538,16 @@ mark { background: color-mix(in srgb, var(--gold) 38%, transparent); color: inhe
 /* 逐段的連結：一段一列，比較矮；整組有一個小標題 */
 .res-passages { margin: .1rem 0 .6rem; }
 .res-passages-h { margin: .4rem 0 .1rem; font-size: .82rem; color: var(--gold); }
-.res-link.res-passage { min-height: 2.75rem; padding: .45rem .2rem; }
-.res-passage .res-title { flex: 1; min-width: 0; font-size: .92rem; font-variant-numeric: tabular-nums; }
+/* 一段一列：出處與小標題，右邊「經文」「注釋」兩個按鈕 */
+.res-prow { display: flex; align-items: center; gap: .4rem; min-height: 2.9rem; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+.res-ptitle { flex: 1; min-width: 0; font-size: .92rem; font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.45; }
+.res-pbtn {
+  flex: none; display: inline-flex; align-items: center; gap: .2rem; min-height: 2.4rem; padding: 0 .7rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); border-radius: 999px;
+  color: var(--gold); font-size: .84rem; text-decoration: none; background: var(--surface);
+}
+.res-pbtn .res-out { font-size: .75rem; }
+@media (max-width: 370px) {
+  .res-prow { gap: .3rem; }
+  .res-pbtn { padding: 0 .5rem; font-size: .8rem; }
+}

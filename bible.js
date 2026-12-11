@@ -43,6 +43,12 @@ function clashOf(book, c, v) {
   return n;
 }
 
+// 某一章最後一節是第幾節（沒有這一章是 0）
+const lastVerse = (book, c) => {
+  const keys = c >= 1 && book.chKeys[c] ? book.chKeys[c] : [];
+  return keys.length ? Math.max(...keys.map((k) => Number(k.split(':')[1]))) : 0;
+};
+
 // '5:1'、'5:12' → '5:1-12'；跨章 '8:34'、'9:1' → '8:34-9:1'
 function labelRange(from, to) {
   const [c1, v1] = from.split(':');
@@ -1417,7 +1423,7 @@ function paintChapter(host, st) {
   // 參考資料：這一章每一段直接連到網站上那一段，再加上這一卷的評論等外部連結（resources.js）
   // 和這一章重疊的每一段（包括從上一章接過來的那一段）
   const passages = book.secs.filter((s) => s.hi >= c * 1000 && s.lo <= c * 1000 + 999)
-    .map((s) => ({ c: s.c, v: s.v, label: s.label, title: s.title, clash: clashOf(book, s.c, s.v) }));
+    .map((s) => ({ c: s.c, v: s.v, label: s.label, title: s.title, clash: clashOf(book, s.c, s.v), prevMax: lastVerse(book, s.c - 1) }));
   const res = typeof resourceLinksEl === 'function' ? resourceLinksEl(book.id, null, passages) : null;
   if (res) host.append(res);
 
@@ -1740,7 +1746,7 @@ function paintToday(host, st) {
   // 參考資料：這一卷的評論，以及按日期的每日讀經（可以對照這一天的福音）
   const [rc, rv] = acc.ranges[0].from.split(':').map(Number);     // 今天的經文從哪一節開始
   const res = typeof resourceLinksEl === 'function'
-    ? resourceLinksEl(book.id, key, [{ c: rc, v: rv, label: day.gospel.label, title: '今日福音', clash: clashOf(book, rc, rv) }]) : null;
+    ? resourceLinksEl(book.id, key, [{ c: rc, v: rv, label: day.gospel.label, title: '今日福音', clash: clashOf(book, rc, rv), prevMax: lastVerse(book, rc - 1) }]) : null;
   if (res) rel.append(res);
   host.append(rel);
   readMarks(text, book);

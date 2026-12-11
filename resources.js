@@ -56,12 +56,15 @@ function build(raw) {
       && cleanUrl(l.passage.replace('{book}', 'x').replace('{c}{v}', '1')) ? l.passage : null;
     // passageClash：章節數字接在一起撞號時（11:1 與 1:11 都是 111），後面那一節多加的字，例如 -{n} → 111-2
     const clash = typeof l.passageClash === 'string' && /^[\w-]{0,4}\{n\}[\w-]{0,4}$/.test(l.passageClash) ? l.passageClash : null;
+    // passageFind：注釋頁上每一段小標題開頭的寫法，例如 {c}:{v}-（「1:26-38 天使宣告耶穌的誕生」）
+    const find = (Array.isArray(l.passageFind) ? l.passageFind : [])
+      .filter((t) => typeof t === 'string' && t.length <= 16 && t.includes('{c}') && t.includes('{v}') && !/[&#]/.test(t)).slice(0, 3);
     return {
       id: l.id, group: str(l.group, 40), title: str(l.title, 80), url, site: siteOf(url), note: str(l.note, 200),
       books: (Array.isArray(l.books) ? l.books : []).filter((b) => BOOK_NAME[b]),
       search: tpl(l.search, '{q}'), query: str(l.query, 40), daily: tpl(l.daily, '{mmddyy}'),
       passage: passage && Object.keys(names).length ? passage : null, passageBooks: names, passageTitle: str(l.passageTitle, 60),
-      passageClash: clash,
+      passageClash: clash, passageFind: find,
     };
   }).filter(Boolean);
   data = { groups, links };
@@ -108,24 +111,51 @@ function readMine() {
 const writeMine = (list) => store.write(K_RES, { links: list });
 
 /* ── 某一卷（某一天）用得到的連結 ───────────────────── */
-// 某一段經文在網站上的頁面（那一段的第一節）：每個有 passage 的網站一組，每一段一個連結
-// passages：[{ c, v, label, title, clash }]，例如 { c: 5, v: 1, label: '5:1-12', title: '真福八端' }；
-// clash 是這一卷裡章數比較小、章節數字卻接成一樣的節有幾個（讀經算好給的；網址要多加 -2 之類）
+// 某一段經文在網站上的頁面（那一段的第一節）
+const verseUrl = (l, name, p) => l.passage.replace('{book}', encodeURIComponent(name))
+  .replace('{c}{v}', `${p.c}${p.v}${l.passageClash && p.clash > 0 ? l.passageClash.replace('{n}', String(p.clash + 1)) : ''}`);
+
+// 注釋裡的那一段：用瀏覽器的「文字片段」（網址後面的 #:~:text=…）跳到那一段的小標題。
+// 注釋的分段和思高不一樣（思高的 12:22-31 在注釋是 12:13-34 那一段），所以從這一節往前一節一節找：
+// 12:22-、12:21- … 12:1-，瀏覽器停在清單裡第一個找得到的，就是包含這一節的那一段。
+// 一章開頭的幾節，那一段可能從上一章就開始了，再接著找上一章的最後幾節。都找不到就照常打開整頁。
+const NOTE_BACK = 12;          // 這一節在一章的前幾節時，才往上一章找（跨章的段落很少拉得更長）
+function noteUrl(l, p) {
+  const texts = [];
+  const add = (c, v) => { for (const t of l.passageFind) texts.push(t.replace('{c}', String(c)).replace('{v}', String(v))); };
+  for (let v = p.v; v >= 1; v--) add(p.c, v);
+  if (p.v <= NOTE_BACK && p.c > 1 && p.prevMax > 0) for (let v = p.prevMax; v >= 1; v--) add(p.c - 1, v);
+  // 文字片段裡的 - 和 , 是分隔號，要編碼
+  const enc = (t) => encodeURIComponent(t).replace(/-/g, '%2D');
+  return `${l.url.split('#')[0]}#:~:${texts.map((t) => `text=${enc(t)}`).join('&')}`;
+}
+
+// passages：[{ c, v, label, title, clash, prevMax }]，例如 { c: 5, v: 1, label: '5:1-12', title: '真福八端' }；
+// clash 是這一卷裡章數比較小、章節數字卻接成一樣的節有幾個（網址要多加 -2 之類），prevMax 是上一章有幾節。
+// 同一個網站一組，一段一列：經文（直接到那一節）與注釋（跳到注釋裡的那一段），網站有哪個就給哪個
 function passageGroups(book, passages) {
-  const out = [];
-  if (!book || !passages || !passages.length) return out;
+  const ok = (passages || []).filter((p) => Number.isInteger(p.c) && Number.isInteger(p.v) && p.c > 0 && p.v > 0);
+  if (!book || !ok.length) return [];
+  const bySite = new Map();
+  const group = (l) => {
+    if (!bySite.has(l.site)) {
+      bySite.set(l.site, { title: '', site: l.site, rows: ok.map((p) => ({ c: p.c, v: p.v, title: [p.label, p.title].filter(Boolean).join(' '), verse: null, note: null })) });
+    }
+    return bySite.get(l.site);
+  };
   for (const l of data ? data.links : []) {
     const name = l.passage && l.passageBooks[book];
-    if (!name) continue;
-    const links = passages.filter((p) => Number.isInteger(p.c) && Number.isInteger(p.v) && p.c > 0 && p.v > 0).map((p) => ({
-      title: [p.label, p.title].filter(Boolean).join(' '),
-      url: l.passage.replace('{book}', encodeURIComponent(name))
-        .replace('{c}{v}', `${p.c}${p.v}${l.passageClash && p.clash > 0 ? l.passageClash.replace('{n}', String(p.clash + 1)) : ''}`),
-      site: l.site,
-    }));
-    if (links.length) out.push({ title: l.passageTitle || l.title, site: l.site, links });
+    if (name) {
+      const g = group(l);
+      g.title = g.title || l.passageTitle || l.title;
+      ok.forEach((p, i) => { g.rows[i].verse = verseUrl(l, name, p); });
+    }
+    if (l.passageFind.length && l.books.includes(book)) {
+      const g = group(l);
+      ok.forEach((p, i) => { g.rows[i].note = noteUrl(l, p); });
+    }
   }
-  return out;
+  return [...bySite.values()].map((g) => ({ ...g, title: g.title || `${g.site}：這一段的注釋` }));
 }
 
 // 內建的：這一卷有自己的頁面就連那一頁，沒有就用站內搜尋；有日期就加上按日期的那幾個。再加上自己加給這一卷的
@@ -167,17 +197,26 @@ function linkEl(l) {
   return a;
 }
 
-// 一段經文的連結：比一般的連結矮一點，左邊是出處，右邊是小標題
-function passageEl(l) {
-  const a = el('a', 'res-link res-passage');
-  a.href = l.url;
+// 一段經文一列：左邊是出處與小標題，右邊是「經文」與「注釋」兩個按鈕（網站有哪個就有哪個）
+function outLink(cls, text, url, label) {
+  const a = el('a', `res-pbtn ${cls}`);
+  a.href = url;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   a.referrerPolicy = 'no-referrer';
-  a.append(el('span', 'res-title', l.title), el('span', 'res-out', '↗'));
-  a.setAttribute('aria-label', `${l.title}（${l.site}，在瀏覽器打開）`);
+  a.append(el('span', null, text), el('span', 'res-out', '↗'));
+  a.setAttribute('aria-label', label);
   a.addEventListener('click', () => { if (navigator.onLine === false) toast('要上網才能打開這個連結'); });
   return a;
+}
+function passageRow(r, site) {
+  const row = el('div', 'res-prow');
+  row.dataset.c = String(r.c);
+  row.dataset.v = String(r.v);
+  row.append(el('span', 'res-ptitle', r.title));
+  if (r.verse) row.append(outLink('res-passage', '經文', r.verse, `${r.title}：在 ${site} 打開這一段的經文`));
+  if (r.note) row.append(outLink('res-note-jump', '注釋', r.note, `${r.title}：在 ${site} 打開注釋裡的這一段`));
+  return row;
 }
 
 // 章末、今日福音下面的「參考資料」：先是逐段的連結（直接到網站上那一段），再是整卷的與按日期的，
@@ -191,7 +230,7 @@ function resourceLinksEl(book, day, passages) {
   for (const g of groups) {
     const box = el('div', 'res-passages');
     box.append(el('p', 'res-passages-h', g.title));
-    for (const l of g.links) box.append(passageEl(l));
+    for (const r of g.rows) if (r.verse || r.note) box.append(passageRow(r, g.site));
     sec.append(box);
   }
   for (const l of list) sec.append(linkEl(l));
