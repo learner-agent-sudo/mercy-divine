@@ -187,9 +187,14 @@ chapter or importing a backup never connects to those sites.
   address, `search`, for a book without its own page.)
 - **Straight to the passage.** At the end of every chapter, 參考資料 starts with one link per
   思高 section of that chapter (e.g. 5:1-12 真福八端), each opening Bible Claret's page for the
-  section's first verse (`/shengjing-zh/瑪竇福音-51/` — book name, then chapter and verse run
-  together, as the site writes them). 今日福音 links the first verse of the day's reading the
-  same way. The address pattern and the site's book names are `passage` / `passageBooks` in
+  section's first verse; 今日福音 links the first verse of the day's reading the same way. The
+  site runs the chapter and verse together after the book's name, and not the same way for
+  every book: Matthew has nothing in between (`/shengjing-zh/瑪竇福音51/`), Luke, John and Acts
+  a hyphen (`/shengjing-zh/路加福音-51/`). When two verses run together to the same digits —
+  11:1 and 1:11 are both 111 — the later one has `-2` after it (`瑪竇福音111-2`); the app counts
+  those clashes from the Bible text itself. Mark has no Chinese verse pages on the site yet, so
+  Mark gets no passage links (its commentary link is still there). The address pattern, each
+  book's form and the clash suffix are `passage` / `passageBooks` / `passageClash` in
   `data/resources.json`, so another site with verse pages can be added the same way.
 - A link tied to a book is listed again under **參考資料** at the end of each chapter of that book
   and on its book page, and on 今日福音 when that day's Gospel is from that book.
@@ -554,7 +559,7 @@ Five suites cover the things that would hurt most if they broke:
 | `confession` | the home card and its lines, the six steps in order, the three tabs, the 省察 forms, sections and ticks (with counts, kept through a reload), the rite with its gold-bordered words and 我的省察, the 痛悔經 choice, recording and removing a day, the wording of "how long ago", the back button |
 | `daily-tick` | 今日福音's 讀完了 is a tick per day (unticked by default even when the verses were read, undo keeps verses read before), the week strip, the ticks through a reload and a backup, the liturgical day under the date, the pictures on the home cards and the 修和聖事 page |
 | `deeds` | 善功: prayer, Bible reading and novena days together — the flowers of each kind (pictures), a pot per calendar day with its count, the day's pot in ordered rows with its ticked list and the items in order, the bouquet first and the month's cards with nothing from another month, old finished novenas without dates, a backup filling those dates in, unticking 今日福音 taking its reading out, paging the prayer log, an empty start, and a narrow dark screen |
-| `resources` | the 資源 library (built-in groups, links that open outside the app without a referrer), adding your own (missing https, duplicates and non-web addresses refused, the name falls back to the site), 參考資料 at the end of a chapter and on 今日福音 with that day's readings, deleting, the backup round trip, and that nothing ever connects to those sites |
+| `resources` | the 資源 library (built-in groups, links that open outside the app without a referrer), adding your own (missing https, duplicates and non-web addresses refused, the name falls back to the site), 參考資料 at the end of a chapter and on 今日福音 with that day's readings, each passage's Bible Claret address in that book's own form (with -2 where two verses' digits clash, none for Mark), deleting, the backup round trip, and that nothing ever connects to those sites |
 
 The suites drive a real browser at phone size and fail on any console error.
 

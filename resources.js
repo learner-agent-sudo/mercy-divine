@@ -54,11 +54,14 @@ function build(raw) {
     }
     const passage = typeof l.passage === 'string' && l.passage.includes('{book}') && l.passage.includes('{c}{v}')
       && cleanUrl(l.passage.replace('{book}', 'x').replace('{c}{v}', '1')) ? l.passage : null;
+    // passageClash：章節數字接在一起撞號時（11:1 與 1:11 都是 111），後面那一節多加的字，例如 -{n} → 111-2
+    const clash = typeof l.passageClash === 'string' && /^[\w-]{0,4}\{n\}[\w-]{0,4}$/.test(l.passageClash) ? l.passageClash : null;
     return {
       id: l.id, group: str(l.group, 40), title: str(l.title, 80), url, site: siteOf(url), note: str(l.note, 200),
       books: (Array.isArray(l.books) ? l.books : []).filter((b) => BOOK_NAME[b]),
       search: tpl(l.search, '{q}'), query: str(l.query, 40), daily: tpl(l.daily, '{mmddyy}'),
       passage: passage && Object.keys(names).length ? passage : null, passageBooks: names, passageTitle: str(l.passageTitle, 60),
+      passageClash: clash,
     };
   }).filter(Boolean);
   data = { groups, links };
@@ -106,7 +109,8 @@ const writeMine = (list) => store.write(K_RES, { links: list });
 
 /* ── 某一卷（某一天）用得到的連結 ───────────────────── */
 // 某一段經文在網站上的頁面（那一段的第一節）：每個有 passage 的網站一組，每一段一個連結
-// passages：[{ c, v, label, title }]，例如 { c: 5, v: 1, label: '5:1-12', title: '真福八端' }
+// passages：[{ c, v, label, title, clash }]，例如 { c: 5, v: 1, label: '5:1-12', title: '真福八端' }；
+// clash 是這一卷裡章數比較小、章節數字卻接成一樣的節有幾個（讀經算好給的；網址要多加 -2 之類）
 function passageGroups(book, passages) {
   const out = [];
   if (!book || !passages || !passages.length) return out;
@@ -115,7 +119,8 @@ function passageGroups(book, passages) {
     if (!name) continue;
     const links = passages.filter((p) => Number.isInteger(p.c) && Number.isInteger(p.v) && p.c > 0 && p.v > 0).map((p) => ({
       title: [p.label, p.title].filter(Boolean).join(' '),
-      url: l.passage.replace('{book}', encodeURIComponent(name)).replace('{c}{v}', `${p.c}${p.v}`),
+      url: l.passage.replace('{book}', encodeURIComponent(name))
+        .replace('{c}{v}', `${p.c}${p.v}${l.passageClash && p.clash > 0 ? l.passageClash.replace('{n}', String(p.clash + 1)) : ''}`),
       site: l.site,
     }));
     if (links.length) out.push({ title: l.passageTitle || l.title, site: l.site, links });

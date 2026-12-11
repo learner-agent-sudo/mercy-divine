@@ -29,6 +29,20 @@ const keyCmp = (a, b) => ordOf(a) - ordOf(b);
 const CN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
 const cnNum = (n) => (n < 10 ? CN[n] : n < 20 ? `十${CN[n % 10]}` : n < 100 ? `${CN[Math.floor(n / 10)]}十${CN[n % 10]}` : String(n));
 
+// 有的網站拿章節數字接在一起當網址（11:1 → 111）。和前面的 1:11 撞在一起時，後來的那一頁網址多一個 -2。
+// 這裡算出：同一卷裡章數比較小、數字卻接成一樣的節有幾個（0 就是沒有撞號）
+function clashOf(book, c, v) {
+  const s = `${c}${v}`;
+  let n = 0;
+  for (let i = 1; i < s.length; i++) {
+    const c2 = Number(s.slice(0, i));
+    const v2 = s.slice(i);
+    if (v2[0] === '0' || c2 >= c) continue;
+    if (book.keyIdx.has(`${c2}:${Number(v2)}`)) n++;
+  }
+  return n;
+}
+
 // '5:1'、'5:12' → '5:1-12'；跨章 '8:34'、'9:1' → '8:34-9:1'
 function labelRange(from, to) {
   const [c1, v1] = from.split(':');
@@ -1403,7 +1417,7 @@ function paintChapter(host, st) {
   // 參考資料：這一章每一段直接連到網站上那一段，再加上這一卷的評論等外部連結（resources.js）
   // 和這一章重疊的每一段（包括從上一章接過來的那一段）
   const passages = book.secs.filter((s) => s.hi >= c * 1000 && s.lo <= c * 1000 + 999)
-    .map((s) => ({ c: s.c, v: s.v, label: s.label, title: s.title }));
+    .map((s) => ({ c: s.c, v: s.v, label: s.label, title: s.title, clash: clashOf(book, s.c, s.v) }));
   const res = typeof resourceLinksEl === 'function' ? resourceLinksEl(book.id, null, passages) : null;
   if (res) host.append(res);
 
@@ -1726,7 +1740,7 @@ function paintToday(host, st) {
   // 參考資料：這一卷的評論，以及按日期的每日讀經（可以對照這一天的福音）
   const [rc, rv] = acc.ranges[0].from.split(':').map(Number);     // 今天的經文從哪一節開始
   const res = typeof resourceLinksEl === 'function'
-    ? resourceLinksEl(book.id, key, [{ c: rc, v: rv, label: day.gospel.label, title: '今日福音' }]) : null;
+    ? resourceLinksEl(book.id, key, [{ c: rc, v: rv, label: day.gospel.label, title: '今日福音', clash: clashOf(book, rc, rv) }]) : null;
   if (res) rel.append(res);
   host.append(rel);
   readMarks(text, book);
