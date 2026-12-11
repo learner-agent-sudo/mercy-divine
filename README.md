@@ -197,8 +197,9 @@ chapter or importing a backup never connects to those sites.
   book's form and the clash suffix are `passage` / `passageBooks` / `passageClash` in
   `data/resources.json`, so another site with verse pages can be added the same way.
 - **The commentary at that passage.** Each passage row has two buttons: **經文** opens the verse
-  page above, **注釋** opens the book's commentary (Matthew, Luke and John, whose commentaries
-  head every section with its verses, e.g. 「1:26-38 天使宣告耶穌的誕生」) scrolled to the section
+  page above, **注釋** opens the book's commentary (Matthew, Luke and John; Luke's commentary
+  heads every section with its verses, e.g. 「1:26-38 天使宣告耶穌的誕生」, and Matthew's and
+  John's are taken to do the same, which could not be checked from here) scrolled to the section
   that holds the passage's first verse. It does this with the browser's text fragments
   (`#:~:text=`): the commentary's sections are not the 思高 ones (思高's 12:22-31 sits in the
   commentary's 12:13-34), so the link lists that verse's heading and then each earlier one —
