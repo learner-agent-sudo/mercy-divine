@@ -1,6 +1,7 @@
 // 參考資料：讀經的「資源」分頁、章末與今日福音的參考連結、自己加的連結（新增、驗證、刪除、備份）。
 // 不點任何會開外部網站的連結，只讀它的 href；所有對外的請求都記下來，最後要是零。
-import { BASE, launch } from './helpers.mjs';
+import { chromium } from 'playwright';
+import { BASE, CHROME, launch } from './helpers.mjs';
 
 let failures = 0;
 let checks = 0;
@@ -209,27 +210,27 @@ const passageRows = () => page.$$eval('.res-prow', (rows) => rows.map((r) => ({
 // 注釋的網址：#:~:text=… 後面的文字片段，解開成一段一段的文字
 const noteTexts = (href) => (href.split('#:~:')[1] || '').split('&').filter(Boolean)
   .map((s) => decodeURIComponent(s.replace(/^text=/, '')));
-// 一段（從 c:v 開始）應該跳到注釋裡的哪些文字片段：從這一節往前一節一節找（每節先 - 後 –）；
-// 章的前 12 節以內，再接上一章的最後一節往前找
-async function expectedNoteTexts(book, c, v) {
-  const out = [];
-  const add = (cc, vv) => out.push(`${cc}:${vv}-`, `${cc}:${vv}–`);
-  for (let w = v; w >= 1; w--) add(c, w);
-  if (v <= 12 && c > 1) {
-    const prev = (await chaptersOf(book))[c - 1];
-    const last = prev && prev.length ? (prev[prev.length - 1].to || prev[prev.length - 1].v) : 0;
-    for (let w = last; w >= 1; w--) add(c - 1, w);
-  }
-  return out;
-}
-// 每一列的注釋：網址是評論頁加上 #:~:，文字片段等於算出來的那一串
+// 每一列的注釋（性質檢查）：網址是評論頁加上 #:~:；文字片段 1 到 16 個，每個都是 c:v（沒有減號）；
+// 第一個是這一節本身；由大到小；每一個都是「同一章、節不大於這一節」，或（只在 v<=12 且 c>1）「前一章、節不大於前一章的最後一節」
 async function checkNotes(tag, book, rows) {
+  const ch = await chaptersOf(book);
   for (const p of rows) {
-    const label = `${tag}：${p.title.split(' ')[0]} 的注釋跳到注釋裡的那一段（文字片段正確）`;
+    const label = `${tag}：${p.title.split(' ')[0]} 的注釋（網址正確、1–16 段、c:v 格式、第一段是本節、由大到小、範圍正確）`;
     if (!p.note) { ok(label, false); continue; }
-    const exp = await expectedNoteTexts(book, p.c, p.v);
+    const texts = noteTexts(p.note);
+    const prev = ch[p.c - 1];
+    const lastPrev = prev && prev.length ? (prev[prev.length - 1].to || prev[prev.length - 1].v) : 0;
+    const parsed = texts.map((t) => { const m = t.match(/^(\d+):(\d+)$/); return m ? { c: Number(m[1]), v: Number(m[2]) } : null; });
+    const allowed = (x) => x && ((x.c === p.c && x.v <= p.v)
+      || (p.v <= 12 && p.c > 1 && x.c === p.c - 1 && x.v <= lastPrev));
+    const descending = parsed.every((x, i) => i === 0 || (x && parsed[i - 1]
+      && x.c * 1000 + x.v < parsed[i - 1].c * 1000 + parsed[i - 1].v));
     ok(label, p.note.startsWith(claretUrlOf(book) + '#:~:')
-      && JSON.stringify(noteTexts(p.note)) === JSON.stringify(exp));
+      && texts.length >= 1 && texts.length <= 16
+      && texts.every((t) => /^\d+:\d+$/.test(t))
+      && texts[0] === `${p.c}:${p.v}`
+      && descending
+      && parsed.every(allowed));
   }
 }
 // 頁面上每一個「注釋」按鈕：新分頁、rel、aria-label
@@ -261,8 +262,8 @@ ok('3 瑪竇第五章：小標題寫著網站名稱', (await page.textContent('.
 // 每一段都有「經文」與「注釋」兩個按鈕；注釋跳到注釋裡的那一段
 ok('3 瑪竇第五章：每一段都有「經文」與「注釋」兩個按鈕', rows5.length >= 3 && rows5.every((r) => r.href && r.note));
 await checkNotes('3 瑪竇第五章', 'mat', rows5);
-ok('3 瑪竇第五章：第一段的注釋網址裡有 5:1- 與 5:1–（text=5%3A1%2D&text=5%3A1%E2%80%93）',
-  !!rows5[0]?.note && rows5[0].note.includes('text=5%3A1%2D&text=5%3A1%E2%80%93'));
+ok('3 瑪竇第五章：第一段的注釋第一段是 5:1，網址裡沒有減號（%2D、%E2%80%93）',
+  !!rows5[0]?.note && noteTexts(rows5[0].note)[0] === '5:1' && !/%2D|%E2%80%93/i.test(rows5[0].note));
 await checkNoteJumps('3 瑪竇第五章');
 
 // 今日福音：按日期的每日讀經連結（月日年各兩位）
@@ -315,21 +316,19 @@ ok('3 瑪竇第十一章：每一段的網址書名後面沒有減號',
   m11.length > 0 && m11.every((p) => /\/shengjing-zh\/瑪竇福音\d+(-\d+)?\/$/.test(decodeURIComponent(p.href ?? ''))));
 await checkClash('3 瑪竇第十一章', m11, 'mat');
 
-// 瑪竇第十一章的注釋：11:16 不跨到第十章；11:7 要接上第十章的最後幾節
+// 瑪竇第十一章的注釋：11:16 只到 11:1（不跨到第十章）；11:7 要接上第十章的最後一節
 const r1116 = m11.find((p) => p.title.startsWith('11:16-24'));
-const exp1116 = await expectedNoteTexts('mat', 11, 16);
-const got1116 = r1116?.note ? noteTexts(r1116.note) : [];
-ok('3 瑪竇第十一章：11:16-24 的注釋文字片段等於 11:16 往前（不含第十章）',
-  JSON.stringify(got1116) === JSON.stringify(exp1116) && !got1116.some((t) => t.startsWith('10:')));
+const exp1116 = Array.from({ length: 16 }, (_, i) => `11:${16 - i}`);
+ok('3 瑪竇第十一章：11:16-24 的注釋正好是 11:16 到 11:1 共 16 段（不含第十章）',
+  JSON.stringify(r1116?.note ? noteTexts(r1116.note) : []) === JSON.stringify(exp1116));
 const r117 = m11.find((p) => p.title.startsWith('11:7-15'));
-const exp117 = await expectedNoteTexts('mat', 11, 7);
 const got117 = r117?.note ? noteTexts(r117.note) : [];
 const ch10 = (await chaptersOf('mat'))[10];
 const last10 = ch10 && ch10.length ? (ch10[ch10.length - 1].to || ch10[ch10.length - 1].v) : 0;
-ok('3 瑪竇第十一章：11:7-15 的注釋文字片段等於 11:7 往前，最後是 10:1–（接上第十章）',
-  JSON.stringify(got117) === JSON.stringify(exp117) && got117.at(-1) === '10:1–');
-ok(`3 瑪竇第十一章：11:7-15 的注釋文字片段含第十章的最後一節 10:${last10}-`,
-  got117.includes(`10:${last10}-`));
+ok('3 瑪竇第十一章：11:7-15 的注釋第一段是 11:7，後面接上第十章的段落',
+  got117[0] === '11:7' && got117.some((t) => t.startsWith('10:')));
+ok(`3 瑪竇第十一章：11:7-15 的注釋含第十章的最後一節 10:${last10}`,
+  got117.includes(`10:${last10}`));
 await checkNotes('3 瑪竇第十一章（注釋）', 'mat', m11.filter((p) => p.title.startsWith('11:16-24') || p.title.startsWith('11:7-15')));
 await checkNoteJumps('3 瑪竇第十一章');
 
@@ -343,6 +342,18 @@ ok('3 路加第十二章：每一段的網址書名後面有減號',
 await checkClash('3 路加第十二章', l12, 'luk');
 await checkNotes('3 路加第十二章', 'luk', l12);
 await checkNoteJumps('3 路加第十二章');
+
+// 路加第十二章的注釋（固定的結果，照 Chrome 只看前 16 個文字片段的規則算出來）
+const noteOf = (prefix) => { const p = l12.find((x) => x.title.startsWith(prefix)); return p?.note ? noteTexts(p.note) : []; };
+const exp1222 = ['12:22', '12:21', '12:20', '12:19', '12:18', '12:17', '12:16', '12:15', '12:14', '12:13', '12:12', '12:11', '12:10', '12:9', '12:8', '12:1'];
+ok('3 路加第十二章：12:22-31 的注釋正好是 12:22 … 12:8 加上 12:1（16 段）',
+  JSON.stringify(noteOf('12:22-31')) === JSON.stringify(exp1222));
+const g1232 = noteOf('12:32-34');
+ok('3 路加第十二章：12:32-34 的注釋 16 段，第一段 12:32，含 12:22、12:13、12:1',
+  g1232.length === 16 && g1232[0] === '12:32' && ['12:22', '12:13', '12:1'].every((t) => g1232.includes(t)));
+const g121 = noteOf('12:1-12');
+ok('3 路加第十二章：12:1-12 的注釋 16 段，第一段 12:1，其餘都是第十一章，含 11:54',
+  g121.length === 16 && g121[0] === '12:1' && g121.slice(1).every((t) => t.startsWith('11:')) && g121.includes('11:54'));
 
 // 若望第二十一章：21:1 接成 211，和 2:11 一樣，所以是 -211-2
 await openChapter('jhn', 21);
@@ -366,6 +377,133 @@ ok('3 馬爾谷第一章：沒有逐段的列（.res-prow 是 0）', (await page
 const markCtx = await ctxLinks();
 const markComm = res.links.find((l) => l.id === 'claret-mrk').url;
 ok('3 馬爾谷第一章：章末仍有馬爾谷的評論連結（claret-mrk）', markCtx.some((l) => l.href === markComm));
+
+/* ───────────── 3c. 按「注釋」：跳到注釋裡包含那一節的那一段（假的注釋頁，不連網） ───────────── */
+
+{
+  // 假的注釋頁：每一段是一個小標題（例如「11:1-13」）加上一大段說明文字；Chrome 應該停在包含那一節的那一段
+  const PAGES = {
+    '路加福音-聖經評論': ['11:1-13', '11:14-36', '11:37-54', '12:4-12', '12:13-34', '12:35-48', '12:49-59', '13:1-9', '13:10-21'],
+    '瑪竇福音-聖經評論': ['10:1-15', '10:16-33', '10:34-11:1', '11:2-19', '11:20-24', '11:25-30', '12:1-14'],
+    '若望福音-聖經評論': ['20:19-31', '21:1-14', '21:15-19', '21:20-25'],
+  };
+  const commentaryPage = (heads) => '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+    + '<body style="font:16px sans-serif"><h1>導言</h1>' + '<p>' + '注釋的說明文字。'.repeat(300) + '</p>'
+    + heads.map((h) => `<h3>${h} 標題</h3><p>${'注釋的說明文字。'.repeat(120)}</p>`).join('')
+    + '</body>';
+  // 一節應該落在哪一段：開頭（- 之前）不大於這一節的最後一個小標題
+  const startOf = (h) => { const [c, v] = h.split('-')[0].split(':').map(Number); return c * 1000 + v; };
+  const expectedHeading = (heads, c, v) => {
+    let best = null;
+    for (const h of heads) if (startOf(h) <= c * 1000 + v) best = h;
+    return best ?? '(top of page)';
+  };
+
+  const cb = await chromium.launch({
+    executablePath: CHROME,
+    env: { ...process.env, LANG: process.env.LANG || 'C.UTF-8' },
+    // 所有沒有被攔下來的連線都死在本機的假代理：不會碰到真的網站（Chrome 點連結時會先預先連線）
+    proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1' },
+  });
+  const cctx = await cb.newContext({ viewport: { width: 393, height: 852 }, locale: 'zh-TW' });
+  const routed = [];
+  let taps = 0;     // 按了幾次「注釋」：每按一次，應該剛好送出一頁假的注釋頁
+  let serve = null; // 只給下一次點擊用：{ key, heads }，用完就清掉
+  await cctx.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (route) => {
+    const u = new URL(route.request().url());
+    const path = decodeURIComponent(u.pathname);
+    const key = Object.keys(PAGES).find((k) => path.includes(k));
+    if (u.hostname === 'www.bibleclaret.com' && key) {
+      routed.push({ host: u.hostname, tiny: false });
+      const heads = serve && serve.key === key ? serve.heads : PAGES[key];
+      return route.fulfill({ contentType: 'text/html; charset=utf-8', body: commentaryPage(heads) });
+    }
+    routed.push({ host: u.hostname, tiny: true });
+    return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><meta charset="utf-8"><p>其他頁面</p>' });
+  });
+
+  const app3c = await cctx.newPage();
+  const appOutbound = [];
+  const appOrigin = new URL(BASE).origin;
+  app3c.on('request', (r) => {
+    let o;
+    try { o = new URL(r.url()).origin; } catch { o = 'invalid'; }
+    if (o !== appOrigin) appOutbound.push(r.url());
+  });
+
+  // 進到某一卷某一章（同 openChapter，但用這個瀏覽器的頁面）
+  async function openChapter3c(book, c) {
+    // 先清掉歷史紀錄裡留著的畫面，不然會還原到上次的那一頁（同 freshHome）
+    await app3c.goto(BASE, { waitUntil: 'networkidle' });
+    await app3c.evaluate(() => history.replaceState(null, ''));
+    await app3c.goto(BASE, { waitUntil: 'networkidle' });
+    await app3c.waitForSelector('#view-home.active');
+    await app3c.click('#bible-open');
+    await app3c.waitForSelector('.bible-tab');
+    await app3c.click('.bible-tab[data-tab="books"]');
+    await app3c.click(`.bible-book[data-book="${book}"]`);
+    await app3c.waitForSelector(`.ch-btn[data-c="${c}"]`);
+    await app3c.click(`.ch-btn[data-c="${c}"]`);
+    await app3c.waitForSelector('.res-prow .res-note-jump');
+  }
+  // 點第 i 列的「注釋」：等新分頁載入、等捲動，回傳新分頁捲了多少、畫面中間最近的小標題
+  async function tapNote(i) {
+    const link = app3c.locator('.res-prow').nth(i).locator('.res-note-jump');
+    await link.scrollIntoViewIfNeeded();
+    taps++;
+    const [tab] = await Promise.all([cctx.waitForEvent('page'), link.click()]);
+    await tab.waitForLoadState('load');
+    await tab.waitForFunction(() => scrollY > 0, null, { timeout: 3000 }).catch(() => {});
+    await tab.waitForTimeout(300);
+    const res3c = await tab.evaluate(() => {
+      const mid = innerHeight / 2;
+      let best = null;
+      let d = Infinity;
+      for (const h of document.querySelectorAll('h3')) {
+        const b = h.getBoundingClientRect();
+        if (b.bottom <= 0 || b.top >= innerHeight) continue; // 只看畫面裡的
+        const dd = Math.abs((b.top + b.bottom) / 2 - mid);
+        if (dd < d) { d = dd; best = h; }
+      }
+      return { y: scrollY, h: best ? best.textContent.replace(/ 標題$/, '') : null };
+    });
+    await tab.close();
+    return res3c;
+  }
+  const rowsOf = () => app3c.$$eval('.res-prow', (rs) => rs.map((r) => ({
+    c: Number(r.dataset.c), v: Number(r.dataset.v),
+    title: r.querySelector('.res-ptitle')?.textContent ?? '',
+    note: !!r.querySelector('.res-note-jump'),
+  })));
+
+  for (const [book, c, key] of [['luk', 12, '路加福音-聖經評論'], ['mat', 11, '瑪竇福音-聖經評論'], ['jhn', 21, '若望福音-聖經評論']]) {
+    await openChapter3c(book, c);
+    const rows = await rowsOf();
+    for (let i = 0; i < rows.length; i++) {
+      const p = rows[i];
+      if (!p.note) continue;
+      const want = expectedHeading(PAGES[key], p.c, p.v);
+      const r3 = await tapNote(i);
+      const got = r3.y < 5 ? '(top of page)' : (r3.h ?? '(none)');
+      ok(`3c ${p.title.split(' ')[0]} 按「注釋」：跳到 ${want}（實際 ${got}）`, got === want);
+    }
+  }
+
+  // 反例：注釋頁沒有包含這一節的小標題，分頁應該停在最上面
+  await openChapter3c('luk', 12);
+  serve = { key: '路加福音-聖經評論', heads: ['99:1-5'] };
+  const neg = await tapNote(0);
+  serve = null;
+  ok(`3c 反例：注釋頁沒有對應的小標題時，分頁停在最上面（scrollY ${Math.round(neg.y)}）`, neg.y === 0);
+
+  const served = routed.filter((r) => !r.tiny).length;
+  ok(`3c 每按一次「注釋」，剛好送出一頁假的注釋頁（按了 ${taps} 次，送出 ${served} 頁）`,
+    taps > 0 && served === taps);
+  ok('3c 這個瀏覽器的應用程式頁面沒有對外（非 localhost）的請求', appOutbound.length === 0);
+  if (appOutbound.length) console.log(`       ${appOutbound.join('\n       ')}`);
+
+  await cb.close();
+}
 
 /* ───────────── 4. 刪除 ───────────── */
 
