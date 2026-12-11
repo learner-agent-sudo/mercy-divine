@@ -202,11 +202,17 @@ chapter or importing a backup never connects to those sites.
   John's are taken to do the same, which could not be checked from here) scrolled to the section
   that holds the passage's first verse. It does this with the browser's text fragments
   (`#:~:text=`): the commentary's sections are not the 思高 ones (思高's 12:22-31 sits in the
-  commentary's 12:13-34), so the link lists that verse's heading and then each earlier one —
-  12:22-, 12:21- … 12:1-, and for the first twelve verses of a chapter the previous chapter's
-  too — and Chrome stops at the first it finds on the page. If none is found the page simply
-  opens at the top. The heading form is `passageFind` on each commentary link. Mark's booklet
-  and the Acts chapter list have no such headings, so they keep a plain link.
+  commentary's 12:13-34), so the link lists candidate headings from that verse backwards and
+  Chrome stops at the first it finds on the page, i.e. the nearest heading at or before the verse.
+  Chrome only looks at the first 16 `text=` entries (any after that are ignored even when they
+  are on the page), so the link holds at most 16 verses, chosen as the likeliest heading starts:
+  the verse itself, the 思高 section starts before it in the chapter (and, for the first twelve
+  verses of a chapter, in the previous chapter), then the verses just before it — all listed from
+  last to first. Each entry is just `12:13`, with no dash: it matches 「12:13-34」 whatever dash
+  the page uses, and Chrome's word boundaries keep `12:1` from matching inside 「12:13」. If
+  none is found the page simply opens at the top. The heading form is `passageFind` on each
+  commentary link. Mark's booklet and the Acts chapter list have no such headings, so they keep
+  a plain link.
 - A link tied to a book is listed again under **參考資料** at the end of each chapter of that book
   and on its book page, and on 今日福音 when that day's Gospel is from that book.
 - **加入一個連結** adds your own: paste the address, optionally a name, the book whose chapters it
@@ -570,7 +576,7 @@ Five suites cover the things that would hurt most if they broke:
 | `confession` | the home card and its lines, the six steps in order, the three tabs, the 省察 forms, sections and ticks (with counts, kept through a reload), the rite with its gold-bordered words and 我的省察, the 痛悔經 choice, recording and removing a day, the wording of "how long ago", the back button |
 | `daily-tick` | 今日福音's 讀完了 is a tick per day (unticked by default even when the verses were read, undo keeps verses read before), the week strip, the ticks through a reload and a backup, the liturgical day under the date, the pictures on the home cards and the 修和聖事 page |
 | `deeds` | 善功: prayer, Bible reading and novena days together — the flowers of each kind (pictures), a pot per calendar day with its count, the day's pot in ordered rows with its ticked list and the items in order, the bouquet first and the month's cards with nothing from another month, old finished novenas without dates, a backup filling those dates in, unticking 今日福音 taking its reading out, paging the prayer log, an empty start, and a narrow dark screen |
-| `resources` | the 資源 library (built-in groups, links that open outside the app without a referrer), adding your own (missing https, duplicates and non-web addresses refused, the name falls back to the site), 參考資料 at the end of a chapter and on 今日福音 with that day's readings, each passage's Bible Claret address in that book's own form (with -2 where two verses' digits clash, none for Mark), and its 注釋 button jumping into the Matthew, Luke or John commentary at the section holding that verse (none for Acts or Mark), deleting, the backup round trip, and that nothing ever connects to those sites |
+| `resources` | the 資源 library (built-in groups, links that open outside the app without a referrer), adding your own (missing https, duplicates and non-web addresses refused, the name falls back to the site), 參考資料 at the end of a chapter and on 今日福音 with that day's readings, each passage's Bible Claret address in that book's own form (with -2 where two verses' digits clash, none for Mark), and its 注釋 button jumping into the Matthew, Luke or John commentary at the section holding that verse (none for Acts or Mark; at most 16 entries, newest first; every 注釋 in Luke 12, Matthew 11 and John 21 tapped against stand-in commentary pages, with all other traffic sent to a dead proxy, lands on the right section), deleting, the backup round trip, and that nothing ever connects to those sites |
 
 The suites drive a real browser at phone size and fail on any console error.
 

@@ -56,7 +56,8 @@ function build(raw) {
       && cleanUrl(l.passage.replace('{book}', 'x').replace('{c}{v}', '1')) ? l.passage : null;
     // passageClash：章節數字接在一起撞號時（11:1 與 1:11 都是 111），後面那一節多加的字，例如 -{n} → 111-2
     const clash = typeof l.passageClash === 'string' && /^[\w-]{0,4}\{n\}[\w-]{0,4}$/.test(l.passageClash) ? l.passageClash : null;
-    // passageFind：注釋頁上每一段小標題開頭的寫法，例如 {c}:{v}-（「1:26-38 天使宣告耶穌的誕生」）
+    // passageFind：注釋頁上每一段小標題開頭的寫法，例如 {c}:{v}（「1:26-38 天使宣告耶穌的誕生」）；
+    // 不帶減號，- – － 都配得到，1:2 也不會配到 1:26 裡面（Chrome 要求前後是字的邊界）
     const find = (Array.isArray(l.passageFind) ? l.passageFind : [])
       .filter((t) => typeof t === 'string' && t.length <= 16 && t.includes('{c}') && t.includes('{v}') && !/[&#]/.test(t)).slice(0, 3);
     return {
@@ -116,22 +117,45 @@ const verseUrl = (l, name, p) => l.passage.replace('{book}', encodeURIComponent(
   .replace('{c}{v}', `${p.c}${p.v}${l.passageClash && p.clash > 0 ? l.passageClash.replace('{n}', String(p.clash + 1)) : ''}`);
 
 // 注釋裡的那一段：用瀏覽器的「文字片段」（網址後面的 #:~:text=…）跳到那一段的小標題。
-// 注釋的分段和思高不一樣（思高的 12:22-31 在注釋是 12:13-34 那一段），所以從這一節往前一節一節找：
-// 12:22-、12:21- … 12:1-，瀏覽器停在清單裡第一個找得到的，就是包含這一節的那一段。
-// 一章開頭的幾節，那一段可能從上一章就開始了，再接著找上一章的最後幾節。都找不到就照常打開整頁。
+// 注釋的分段和思高不一樣（思高的 12:22-31 在注釋是 12:13-34 那一段），所以從這一節往前找：
+// 12:22、12:21 … 12:13 …，瀏覽器停在清單裡第一個找得到的，就是包含這一節的那一段。
+// 一章開頭的幾節，那一段可能從上一章就開始了，再接著找上一章的。都找不到就照常打開整頁。
 const NOTE_BACK = 12;          // 這一節在一章的前幾節時，才往上一章找（跨章的段落很少拉得更長）
+const NOTE_MAX = 16;           // Chrome 只看前 16 個 text=：第 17 個以後的，頁面上有也不會跳過去
+// 注釋頁上包含 c:v 的那一段，小標題是 c:v 或它前面最近的一節。能放的字串有限，所以挑最可能是小標題的節：
+// 這一節本身、這一章在它前面的思高分段開頭（前幾節的話，還有上一章的），再來是緊接在它前面的幾節。
+// 挑好之後由後往前排：Chrome 停在第一個找到的，就是離這一節最近的那個小標題。
+function noteVerses(p, perVerse) {
+  const budget = Math.max(1, Math.floor(NOTE_MAX / Math.max(1, perVerse)));
+  const back = p.v <= NOTE_BACK && p.c > 1 && p.prevMax > 0;
+  const starts = (list, below) => (Array.isArray(list) ? list : [])
+    .filter((v) => Number.isInteger(v) && v >= 1 && v < below).sort((a, b) => b - a);
+  const pool = [[p.c, p.v]];
+  for (const v of starts(p.starts, p.v)) pool.push([p.c, v]);
+  if (back) for (const v of starts(p.prevStarts, p.prevMax + 1)) pool.push([p.c - 1, v]);
+  for (let v = p.v - 1; v >= 1; v--) pool.push([p.c, v]);
+  if (back) for (let v = p.prevMax; v >= 1; v--) pool.push([p.c - 1, v]);
+  const ord = ([c, v]) => c * 1000 + v;
+  const picked = new Map();
+  for (const cv of pool) {
+    if (picked.size === budget) break;
+    if (!picked.has(ord(cv))) picked.set(ord(cv), cv);
+  }
+  return [...picked.values()].sort((a, b) => ord(b) - ord(a));
+}
 function noteUrl(l, p) {
   const texts = [];
-  const add = (c, v) => { for (const t of l.passageFind) texts.push(t.replace('{c}', String(c)).replace('{v}', String(v))); };
-  for (let v = p.v; v >= 1; v--) add(p.c, v);
-  if (p.v <= NOTE_BACK && p.c > 1 && p.prevMax > 0) for (let v = p.prevMax; v >= 1; v--) add(p.c - 1, v);
+  for (const [c, v] of noteVerses(p, l.passageFind.length)) {
+    for (const t of l.passageFind) texts.push(t.replace('{c}', String(c)).replace('{v}', String(v)));
+  }
   // 文字片段裡的 - 和 , 是分隔號，要編碼
   const enc = (t) => encodeURIComponent(t).replace(/-/g, '%2D');
   return `${l.url.split('#')[0]}#:~:${texts.map((t) => `text=${enc(t)}`).join('&')}`;
 }
 
-// passages：[{ c, v, label, title, clash, prevMax }]，例如 { c: 5, v: 1, label: '5:1-12', title: '真福八端' }；
-// clash 是這一卷裡章數比較小、章節數字卻接成一樣的節有幾個（網址要多加 -2 之類），prevMax 是上一章有幾節。
+// passages：[{ c, v, label, title, clash, prevMax, starts, prevStarts }]，例如 { c: 5, v: 1, label: '5:1-12', title: '真福八端' }；
+// clash 是這一卷裡章數比較小、章節數字卻接成一樣的節有幾個（網址要多加 -2 之類），prevMax 是上一章有幾節，
+// starts、prevStarts 是這一章、上一章思高每一段開頭的節（給注釋挑小標題用）。
 // 同一個網站一組，一段一列：經文（直接到那一節）與注釋（跳到注釋裡的那一段），網站有哪個就給哪個
 function passageGroups(book, passages) {
   const ok = (passages || []).filter((p) => Number.isInteger(p.c) && Number.isInteger(p.v) && p.c > 0 && p.v > 0);
