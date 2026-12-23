@@ -97,18 +97,21 @@ const fmtFullDate = (d) =>
 const fmtTime = (d) => d.toLocaleTimeString('zh-Hant', { hour: 'numeric', minute: '2-digit' });
 const fmtDuration = (s) => (s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分${s % 60 ? ` ${s % 60} 秒` : ''}`);
 
+// 一次祈禱念的是哪一套經文；舊的紀錄沒有記，那時只有慈悲串經
+const setOf = (r) => r.set || 'chaplet';
+
 function dayCounts(setId) {
   const m = new Map();
   for (const r of records) {
-    if (setId && (r.set || 'chaplet') !== setId) continue;
+    if (setId && setOf(r) !== setId) continue;
     const k = dayKey(new Date(r.ts));
     m.set(k, (m.get(k) || 0) + 1);
   }
   return m;
 }
 
-function streak() {
-  const days = dayCounts();
+function streak(setId) {
+  const days = dayCounts(setId);
   if (!days.size) return 0;
   const cursor = new Date();
   if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
@@ -965,20 +968,23 @@ function renderHome() {
   showPictures($('#home-image'), $('#home-caption'), imageForRole('home', records.length));
   renderSectionPictures();
 
-  const todayCount = dayCounts().get(dayKey(today)) || 0;
+  // 卡片上寫著哪一套經文，下面的數字就只算那一套：選玫瑰經時，念過的慈悲串經不算進來。
+  // 兩套加起來（連同讀經、九日敬禮）在善功那一頁。
+  const todayCount = dayCounts(SET.id).get(dayKey(today)) || 0;
   const state = $('#today-state');
   state.textContent = todayCount ? `今日已誦念 ${todayCount} 次` : '今日尚未誦念';
   state.classList.toggle('done', todayCount > 0);
 
-  const month = records.filter((r) => {
+  const mine = records.filter((r) => setOf(r) === SET.id);
+  const month = mine.filter((r) => {
     const d = new Date(r.ts);
     return d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth();
   }).length;
 
   renderStats($('#home-stats'), [
-    [streak(), '連續天數'],
+    [streak(SET.id), '連續天數'],
     [month, '本月次數'],
-    [records.length, '累計次數'],
+    [mine.length, '累計次數'],
   ]);
   // 讀經的卡片在 bible.js；它可能比首頁晚載入，所以先確認有這個函式
   if (typeof renderBibleHome === 'function') renderBibleHome();

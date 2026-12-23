@@ -46,6 +46,10 @@ asks of today, ticked in gold once done and a red ring until then: 祈禱 (at le
 今日福音 (its 讀完了), and 九日敬禮 while one is under way (every one under way read today).
 Tapping one opens that part — 善功, today's Gospel, or the novena. Then a card for each part: **祈禱** (the chaplet and the Rosary,
 with a small picture, today's state and the totals), **讀經**, **九日敬禮** and **修和聖事**.
+The prayer card's numbers (今日已誦念, 連續天數, 本月次數, 累計次數) count only the prayer whose name
+is on the card: on 玫瑰經 a chaplet said today does not count, and switching to 慈悲串經 shows the
+chaplet's own. Old records from before the Rosary was added count as the chaplet. Both prayers
+together, with Bible reading and novena days, are on 善功.
 Every card has a picture on the left with **換圖** under it, so each part can show a photo of
 your own; tapping the picture or the title opens that part, and the small gold button under the
 status line does the usual next step (繼續讀, 念第 N 天, 告明時). At the top right are **善功**
@@ -566,6 +570,7 @@ Five suites cover the things that would hurt most if they broke:
 | `tap` | a slow or slightly wobbly touch counts as one bead; drags, swipes and momentum scrolling do not |
 | `haptics` | the five vibration signals stay distinguishable, every pulse is long enough to feel, and the strength setting scales them |
 | `manual-log` | a prayer said elsewhere is recorded, dated, counted with the rest, and stays marked through a backup |
+| `prayer-counts` | the prayer card counts only the prayer on it — today, the streak, this month and the total for the chaplet and for the Rosary separately, an old record without a prayer name counting as the chaplet, the choice surviving a reload, "not yet today" on the Rosary when only the chaplet was said — while 今天 and 善功 still count both |
 | `rose` | one flower per prayer (the rays flower for the chaplet, a rose for the Rosary), the first at the heart, smaller as the month fills, tapping a flower reads its day and lifts that day's flowers, other months only through the arrows (none sits behind), and the calendar shown with it |
 | `rosary` | the mysteries and their scripture, the weekday cycle, the 78-step sequence, and the chaplet still intact beside it |
 | `import-safety` | a backup file from anywhere cannot make the app reach the network or write malformed data |
