@@ -388,6 +388,7 @@ ok('3 馬爾谷第一章：章末仍有馬爾谷的評論連結（claret-mrk）'
     '若望福音-聖經評論': ['20:19-31', '21:1-14', '21:15-19', '21:20-25'],
   };
   const commentaryPage = (heads) => '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+    + '<style>::target-text{background-color:rgb(255,0,255);color:#000}</style>'
     + '<body style="font:16px sans-serif"><h1>導言</h1>' + '<p>' + '注釋的說明文字。'.repeat(300) + '</p>'
     + heads.map((h) => `<h3>${h} 標題</h3><p>${'注釋的說明文字。'.repeat(120)}</p>`).join('')
     + '</body>';
@@ -409,6 +410,7 @@ ok('3 馬爾谷第一章：章末仍有馬爾谷的評論連結（claret-mrk）'
   const routed = [];
   let taps = 0;     // 按了幾次「注釋」：每按一次，應該剛好送出一頁假的注釋頁
   let serve = null; // 只給下一次點擊用：{ key, heads }，用完就清掉
+  let strayAll = 0; // 所有分頁裡，螢光標記落在小標題以外的列數（應該是零）
   await cctx.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (route) => {
     const u = new URL(route.request().url());
     const path = decodeURIComponent(u.pathname);
@@ -423,6 +425,22 @@ ok('3 馬爾谷第一章：章末仍有馬爾谷的評論連結（claret-mrk）'
   });
 
   const app3c = await cctx.newPage();
+  // 只用來把截圖解碼成像素（不載入任何網站）
+  const px = await cctx.newPage();
+  // 截圖裡洋紅色（螢光標記）的每一列：[y, 最左 x, 最右 x]
+  const magentaRows = (b64) => px.evaluate(async (b) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    const rows = [];
+    for (let y = 0; y < c.height; y++) {
+      let lo = -1, hi = -1;
+      for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i] > 230 && d[i + 1] < 40 && d[i + 2] > 230) { if (lo < 0) lo = x; hi = x; } }
+      if (lo >= 0) rows.push([y, lo, hi]);
+    }
+    return rows;
+  }, b64);
   const appOutbound = [];
   const appOrigin = new URL(BASE).origin;
   app3c.on('request', (r) => {
@@ -467,8 +485,28 @@ ok('3 馬爾谷第一章：章末仍有馬爾谷的評論連結（claret-mrk）'
       }
       return { y: scrollY, h: best ? best.textContent.replace(/ 標題$/, '') : null };
     });
+    // 使用者真正看到的：文字片段的螢光標記（洋紅色）落在哪一個小標題的經節號上
+    const rows = await magentaRows((await tab.screenshot()).toString('base64'));
+    const heads = await tab.evaluate(() => [...document.querySelectorAll('h3')].map((h) => {
+      const txt = h.textContent;
+      const sp = txt.indexOf(' ');
+      const w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+      const t = w.nextNode();
+      const rr = document.createRange(); rr.setStart(t, 0); rr.setEnd(t, sp);
+      const hb = h.getBoundingClientRect(), rb = rr.getBoundingClientRect();
+      return { ref: txt.slice(0, sp), top: hb.top, bottom: hb.bottom, rl: rb.left, rr: rb.right };
+    }));
+    const litSet = new Set();
+    let offRef = 0, stray = 0;
+    for (const [y, lo, hi] of rows) {
+      const hd = heads.find((x) => y >= x.top && y < x.bottom);
+      if (!hd) { stray++; continue; }
+      litSet.add(hd.ref);
+      if (lo < hd.rl - 2 || hi > hd.rr + 2) offRef++; // 標記跑到標題文字上，不只是經節號
+    }
+    strayAll += stray;
     await tab.close();
-    return res3c;
+    return { ...res3c, lit: [...litSet], offRef, stray, magenta: rows.length };
   }
   const rowsOf = () => app3c.$$eval('.res-prow', (rs) => rs.map((r) => ({
     c: Number(r.dataset.c), v: Number(r.dataset.v),
@@ -486,6 +524,8 @@ ok('3 馬爾谷第一章：章末仍有馬爾谷的評論連結（claret-mrk）'
       const r3 = await tapNote(i);
       const got = r3.y < 5 ? '(top of page)' : (r3.h ?? '(none)');
       ok(`3c ${p.title.split(' ')[0]} 按「注釋」：跳到 ${want}（實際 ${got}）`, got === want);
+      ok(`3c ${p.title.split(' ')[0]} 按「注釋」：螢光標記在 ${want} 的經節上（實際 ${r3.lit.join('+') || '沒有'}）`,
+        want === '(top of page)' ? r3.lit.length === 0 : (r3.lit.length === 1 && r3.lit[0] === want && r3.offRef === 0));
     }
   }
 
@@ -495,6 +535,8 @@ ok('3 馬爾谷第一章：章末仍有馬爾谷的評論連結（claret-mrk）'
   const neg = await tapNote(0);
   serve = null;
   ok(`3c 反例：注釋頁沒有對應的小標題時，分頁停在最上面（scrollY ${Math.round(neg.y)}）`, neg.y === 0);
+  ok(`3c 反例：注釋頁沒有對應的小標題時，沒有任何螢光標記（洋紅 ${neg.magenta} 列）`, neg.magenta === 0);
+  ok(`3c 所有注釋的螢光標記都落在經節號上，沒有落在別處（落在外面 ${strayAll} 列）`, strayAll === 0);
 
   const served = routed.filter((r) => !r.tiny).length;
   ok(`3c 每按一次「注釋」，剛好送出一頁假的注釋頁（按了 ${taps} 次，送出 ${served} 頁）`,
